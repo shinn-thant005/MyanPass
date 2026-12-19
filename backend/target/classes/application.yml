@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: myanpass-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/myanpass}
+    username: ${SPRING_DATASOURCE_USERNAME:myanpass}
+    password: ${SPRING_DATASOURCE_PASSWORD:myanpass_dev_pass}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    default-property-inclusion: always
+
+app:
+  ai:
+    # Switch to 'http' when Python FastAPI + local LLM microservice is running.
+    mode: ${APP_AI_MODE:mock}
+    base-url: ${APP_AI_BASE_URL:http://localhost:8000}
+    timeout-ms: ${APP_AI_TIMEOUT_MS:5000}
+    internal-service-key: ${APP_AI_SERVICE_KEY:}
+  cors:
+    allowed-origin-patterns: ${APP_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+
+logging:
+  level:
+    com.myanpass: INFO
+    org.flywaydb: INFO

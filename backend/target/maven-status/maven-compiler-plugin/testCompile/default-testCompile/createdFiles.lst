@@ -1,0 +1,3 @@
+com\myanpass\ai\MockRuleBasedAiClientTest.class
+com\myanpass\controller\ApiControllersTest.class
+com\myanpass\ai\FastApiHttpAiClientTest.class

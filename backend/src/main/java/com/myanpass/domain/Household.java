@@ -1,0 +1,174 @@
+package com.myanpass.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "households")
+public class Household {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "serial_number", unique = true, length = 64)
+    private String serialNumber;
+
+    @Column(name = "tha_ka_sa_block", length = 64)
+    private String thaKaSaBlock;
+
+    @Column(name = "la_wa_sheet_no", length = 64)
+    private String laWaSheetNo;
+
+    @Column(name = "date_of_entry")
+    private LocalDate dateOfEntry;
+
+    @Column(name = "house_no", length = 32)
+    private String houseNo;
+
+    @Column(name = "floor_no", length = 16)
+    private String floorNo;
+
+    @Column(name = "room_no", length = 16)
+    private String roomNo;
+
+    @Column(name = "building_no", length = 32)
+    private String buildingNo;
+
+    @Column(name = "street", length = 128)
+    private String street;
+
+    @Column(name = "ward", length = 128)
+    private String ward;
+
+    @Column(name = "village_tract", length = 128)
+    private String villageTract;
+
+    @Column(name = "village", length = 128)
+    private String village;
+
+    @Column(name = "town", length = 128)
+    private String town;
+
+    @Column(name = "township", length = 128)
+    private String township;
+
+    @Column(name = "police_station", length = 128)
+    private String policeStation;
+
+    @Column(name = "state_division", length = 128)
+    private String stateDivision;
+
+    @Column(name = "total_male_reported")
+    private Integer totalMaleReported;
+
+    @Column(name = "total_female_reported")
+    private Integer totalFemaleReported;
+
+    @Column(name = "last_inspected_date")
+    private LocalDate lastInspectedDate;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Household() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public String getThaKaSaBlock() {
+        return thaKaSaBlock;
+    }
+
+    public String getLaWaSheetNo() {
+        return laWaSheetNo;
+    }
+
+    public LocalDate getDateOfEntry() {
+        return dateOfEntry;
+    }
+
+    public String getHouseNo() {
+        return houseNo;
+    }
+
+    public String getFloorNo() {
+        return floorNo;
+    }
+
+    public String getRoomNo() {
+        return roomNo;
+    }
+
+    public String getBuildingNo() {
+        return buildingNo;
+    }
+
+    public String getStreet() {
+        return street;
+    }
+
+    public String getWard() {
+        return ward;
+    }
+
+    public String getVillageTract() {
+        return villageTract;
+    }
+
+    public String getVillage() {
+        return village;
+    }
+
+    public String getTown() {
+        return town;
+    }
+
+    public String getTownship() {
+        return township;
+    }
+
+    public String getPoliceStation() {
+        return policeStation;
+    }
+
+    public String getStateDivision() {
+        return stateDivision;
+    }
+
+    public Integer getTotalMaleReported() {
+        return totalMaleReported;
+    }
+
+    public Integer getTotalFemaleReported() {
+        return totalFemaleReported;
+    }
+
+    public LocalDate getLastInspectedDate() {
+        return lastInspectedDate;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}

@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contractVersion": "1.0.0",
+  "serviceName": "myanpass-ai-microservice",
+  "description": "Reserved HTTP/JSON contract between Spring Boot 3 (FastApiHttpAiClient) and the upcoming Python FastAPI + local LLM microservice. Both endpoints use camelCase keys to match Spring Boot DTOs directly with zero adapter refactoring (in FastAPI/Pydantic v2, use matching camelCase field names or alias_generator=to_camel with populate_by_name=True).",
+  "transport": {
+    "baseUrlDefault": "http://localhost:8000",
+    "contentType": "application/json",
+    "timeoutMs": 5000,
+    "authHeaderOptional": "X-Internal-Service-Key",
+    "privacyNotes": [
+      "Only request-scoped minimal subgraphs (1-2 degree) are sent to the local LLM microservice.",
+      "Do NOT log raw NRC numbers, UIDs, or full Form 66/6 records in FastAPI access/debug logs.",
+      "When FastAPI is unreachable, times out (>5s), or returns HTTP 5xx, Spring Boot automatically falls back to MockRuleBasedAiClient and returns aiStatus='DEGRADED'."
+    ]
+  },
+  "enums": {
+    "viewMode": ["STANDARD", "PROFESSION", "CITY", "ORIGIN_CITY"],
+    "aiStatus": ["LOCAL_RULE_ENGINE", "FASTAPI_AI_CONNECTED", "DEGRADED"],
+    "severity": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+    "edgeType": ["FATHER_OF", "MOTHER_OF", "SPOUSE_OF", "SAME_HOUSEHOLD", "CROSS_HOUSEHOLD_LINK"],
+    "recordStatus": ["ACTIVE", "MOVED_OUT", "DECEASED"],
+    "sex": ["M", "F"]
+  },
+  "endpoints": {
+    "parseIntent": {
+      "method": "POST",
+      "path": "/ai/v1/parse-intent",
+      "summary": "Parse a natural-language operator prompt (English or Myanmar/romanized) into structured household graph query parameters.",
+      "requestSchema": {
+        "type": "object",
+        "required": ["prompt"],
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Natural-language query from the workstation search bar."
+          },
+          "defaultDegree": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "default": 2
+          },
+          "defaultViewMode": {
+            "type": "string",
+            "enum": ["STANDARD", "PROFESSION", "CITY", "ORIGIN_CITY"],
+            "default": "STANDARD"
+          }
+        }
+      },
+      "responseSchema": {
+        "type": "object",
+        "required": ["degree", "viewMode", "explanation", "aiStatus", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "nrcNumber": {
+            "type": ["string", "null"],
+            "description": "Extracted Myanmar NRC number normalized to '<state>/<township>(<symbol>)<6digits>', e.g. '12/TaMaNa(N)142856'."
+          },
+          "uidNumber": {
+            "type": ["string", "null"],
+            "description": "Extracted e-ID UID number if present, e.g. 'EID-MM-2025-001001'."
+          },
+          "serialNumber": {
+            "type": ["string", "null"],
+            "description": "Extracted Form 66/6 household serial number if present, e.g. 'HH-101'."
+          },
+          "degree": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "viewMode": {
+            "type": "string",
+            "enum": ["STANDARD", "PROFESSION", "CITY", "ORIGIN_CITY"]
+          },
+          "explanation": {
+            "type": "string",
+            "description": "Short human-readable explanation of how the prompt was interpreted."
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "aiStatus": {
+            "type": "string",
+            "enum": ["LOCAL_RULE_ENGINE", "FASTAPI_AI_CONNECTED", "DEGRADED"],
+            "description": "FastAPI should return 'FASTAPI_AI_CONNECTED'."
+          }
+        }
+      },
+      "exampleRequest": {
+        "prompt": "Show 2-degree profession hierarchy for HH-101",
+        "defaultDegree": 2,
+        "defaultViewMode": "STANDARD"
+      },
+      "exampleResponse": {
+        "nrcNumber": null,
+        "uidNumber": null,
+        "serialNumber": "HH-101",
+        "degree": 2,
+        "viewMode": "PROFESSION",
+        "explanation": "Matched household HH-101, 2-degree traversal, projected by occupation.",
+        "confidence": 0.96,
+        "aiStatus": "FASTAPI_AI_CONNECTED"
+      }
+    },
+    "crossCheck": {
+      "method": "POST",
+      "path": "/ai/v1/cross-check",
+      "summary": "Audit a 1-2 degree household subgraph for identity, spelling/honorific, lineage, and chronological anomalies.",
+      "requestSchema": {
+        "type": "object",
+        "required": ["rootRef", "viewMode", "degree", "nodes", "edges"],
+        "additionalProperties": false,
+        "properties": {
+          "rootRef": { "type": "string" },
+          "viewMode": {
+            "type": "string",
+            "enum": ["STANDARD", "PROFESSION", "CITY", "ORIGIN_CITY"]
+          },
+          "degree": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "householdId", "fullNameEn", "primaryLabel", "sex", "relationshipToHead", "recordStatus", "degree"],
+              "properties": {
+                "id": { "type": "integer" },
+                "householdId": { "type": "integer" },
+                "serialNumber": { "type": ["string", "null"] },
+                "srNo": { "type": "integer" },
+                "degree": { "type": "integer" },
+                "primaryLabel": { "type": "string" },
+                "fullNameMm": { "type": ["string", "null"] },
+                "fullNameEn": { "type": "string" },
+                "aliases": { "type": ["string", "null"] },
+                "dobDay": { "type": ["integer", "null"] },
+                "dobMonth": { "type": ["integer", "null"] },
+                "dobYear": { "type": ["integer", "null"] },
+                "dateOfBirth": { "type": ["string", "null"], "format": "date" },
+                "sex": { "type": "string", "enum": ["M", "F"] },
+                "fatherNameRaw": { "type": ["string", "null"] },
+                "fatherId": { "type": ["integer", "null"] },
+                "motherNameRaw": { "type": ["string", "null"] },
+                "motherId": { "type": ["integer", "null"] },
+                "spouseId": { "type": ["integer", "null"] },
+                "relationshipToHead": { "type": "string" },
+                "occupation": { "type": ["string", "null"] },
+                "nrcTownshipCode": { "type": ["string", "null"] },
+                "nrcSymbol": { "type": ["string", "null"] },
+                "nrcSerial": { "type": ["string", "null"] },
+                "nrcNumber": { "type": ["string", "null"] },
+                "race": { "type": ["string", "null"] },
+                "nationality": { "type": ["string", "null"] },
+                "religion": { "type": ["string", "null"] },
+                "remark": { "type": ["string", "null"] },
+                "uidNumber": { "type": ["string", "null"] },
+                "currentCity": { "type": ["string", "null"] },
+                "originCity": { "type": ["string", "null"] },
+                "recordStatus": { "type": "string", "enum": ["ACTIVE", "MOVED_OUT", "DECEASED"] },
+                "household": { "type": "object" }
+              }
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["sourceId", "targetId", "edgeType", "crossHousehold"],
+              "properties": {
+                "sourceId": { "type": "integer" },
+                "targetId": { "type": "integer" },
+                "edgeType": {
+                  "type": "string",
+                  "enum": ["FATHER_OF", "MOTHER_OF", "SPOUSE_OF", "SAME_HOUSEHOLD", "CROSS_HOUSEHOLD_LINK"]
+                },
+                "label": { "type": ["string", "null"] },
+                "crossHousehold": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      },
+      "responseSchema": {
+        "type": "object",
+        "required": ["riskScore", "severity", "findings", "aiStatus"],
+        "additionalProperties": false,
+        "properties": {
+          "riskScore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+          },
+          "summary": {
+            "type": ["string", "null"]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "severity", "title", "description", "affectedNodeIds"],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable code, e.g. HONORIFIC_VARIATION, FATHER_NAME_CONFLICT, IMPOSSIBLE_PARENT_AGE_GAP, CROSS_HOUSEHOLD_DUPLICATE_CANDIDATE."
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+                },
+                "title": { "type": "string" },
+                "description": { "type": "string" },
+                "affectedNodeIds": {
+                  "type": "array",
+                  "items": { "type": "integer" }
+                },
+                "fieldName": { "type": ["string", "null"] },
+                "expectedValue": { "type": ["string", "null"] },
+                "actualValue": { "type": ["string", "null"] },
+                "recommendation": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "aiStatus": {
+            "type": "string",
+            "enum": ["LOCAL_RULE_ENGINE", "FASTAPI_AI_CONNECTED", "DEGRADED"],
+            "description": "FastAPI should return 'FASTAPI_AI_CONNECTED'."
+          }
+        }
+      },
+      "exampleResponse": {
+        "riskScore": 86,
+        "severity": "HIGH",
+        "summary": "Detected 3 linkage anomalies across 4 connected households.",
+        "findings": [
+          {
+            "code": "HONORIFIC_VARIATION",
+            "severity": "MEDIUM",
+            "title": "Father name honorific mismatch (U vs Maung)",
+            "description": "U Kyaw Zin (HH-102) lists father as 'Maung Aung Min', while linked father record #1 (HH-101) is 'U Aung Min'.",
+            "affectedNodeIds": [1, 6],
+            "fieldName": "fatherNameRaw",
+            "expectedValue": "U Aung Min",
+            "actualValue": "Maung Aung Min",
+            "recommendation": "Confirm honorific standardization against physical Form 66/6."
+          },
+          {
+            "code": "FATHER_NAME_CONFLICT",
+            "severity": "HIGH",
+            "title": "Conflicting father's name across linked households",
+            "description": "Daw Su Myat Noe (HH-103) lists father as 'U Tint Lwin', conflicting with linked father record #1 ('U Aung Min') in HH-101.",
+            "affectedNodeIds": [1, 12],
+            "fieldName": "fatherNameRaw",
+            "expectedValue": "U Aung Min",
+            "actualValue": "U Tint Lwin",
+            "recommendation": "Escalate to township immigration officer for Form 66/6 manual verification."
+          },
+          {
+            "code": "IMPOSSIBLE_PARENT_AGE_GAP",
+            "severity": "CRITICAL",
+            "title": "Impossible parent-child age difference",
+            "description": "Maung Sai Lin (DOB 1978-11-30) is only 8 years younger than linked mother Daw Nang Seng (DOB 1970-08-22).",
+            "affectedNodeIds": [16, 18],
+            "fieldName": "dateOfBirth",
+            "expectedValue": ">= 14 years gap",
+            "actualValue": "8 years gap",
+            "recommendation": "Check for OCR/transcription year error (e.g., 1978 vs 1998)."
+          }
+        ],
+        "aiStatus": "FASTAPI_AI_CONNECTED"
+      }
+    }
+  },
+  "errorEnvelope": {
+    "description": "Recommended error response format from FastAPI when returning 4xx/5xx.",
+    "example": {
+      "errorCode": "INVALID_SUBGRAPH",
+      "message": "At least one node is required for cross-check.",
+      "timestamp": "2026-12-20T01:30:00Z"
+    }
+  }
+}

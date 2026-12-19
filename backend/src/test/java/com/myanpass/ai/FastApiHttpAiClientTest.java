@@ -1,0 +1,84 @@
+package com.myanpass.ai;
+
+import com.myanpass.domain.AiStatus;
+import com.myanpass.domain.Severity;
+import com.myanpass.domain.ViewMode;
+import com.myanpass.dto.CrossCheckResponseDto;
+import com.myanpass.dto.GraphResponseDto;
+import com.myanpass.dto.ParsedIntentDto;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+class FastApiHttpAiClientTest {
+
+    @Test
+    void parseIntent_usesFastApiResponseWhenReachable() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/ai/v1/parse-intent"))
+                .andRespond(withSuccess("""
+                        {
+                          "nrcNumber": null,
+                          "uidNumber": null,
+                          "serialNumber": "HH-101",
+                          "degree": 2,
+                          "viewMode": "PROFESSION",
+                          "explanation": "Parsed by local LLM.",
+                          "confidence": 0.97,
+                          "aiStatus": "FASTAPI_AI_CONNECTED"
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("Show profession for HH-101");
+
+        assertThat(result.serialNumber()).isEqualTo("HH-101");
+        assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
+        server.verify();
+    }
+
+    @Test
+    void parseIntent_fallsBackToDegradedMockWhenFastApiFails() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/ai/v1/parse-intent"))
+                .andRespond(withServerError());
+
+        ParsedIntentDto result = client.parseIntent("Show profession hierarchy for HH-101");
+
+        assertThat(result.serialNumber()).isEqualTo("HH-101");
+        assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.DEGRADED);
+        server.verify();
+    }
+
+    @Test
+    void crossCheck_fallsBackToDegradedMockWhenFastApiFails() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/ai/v1/cross-check"))
+                .andRespond(withServerError());
+
+        GraphResponseDto emptyGraph = new GraphResponseDto("serial=HH-101", ViewMode.STANDARD, 2, 0, List.of(), List.of());
+        CrossCheckResponseDto result = client.crossCheck(emptyGraph);
+
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.DEGRADED);
+        assertThat(result.severity()).isEqualTo(Severity.LOW);
+        server.verify();
+    }
+}

@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: myanpass-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-myanpass}
+      POSTGRES_USER: ${POSTGRES_USER:-myanpass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-myanpass_dev_pass}
+      TZ: Asia/Yangon
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - myanpass_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-myanpass} -d ${POSTGRES_DB:-myanpass}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Reserved placeholder for the upcoming Python FastAPI + local LLM microservice.
+  # Enable once ./ai-service is implemented:
+  #   docker compose --profile ai up -d
+  # Then set APP_AI_MODE=http and APP_AI_BASE_URL=http://localhost:8000 in Spring Boot.
+  #
+  # fastapi-ai:
+  #   profiles: ["ai"]
+  #   build: ./ai-service
+  #   container_name: myanpass-fastapi-ai
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     MODEL_NAME: local-llm-placeholder
+
+volumes:
+  myanpass_pgdata:

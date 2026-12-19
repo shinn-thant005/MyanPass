@@ -1,0 +1,129 @@
+enum ViewMode {
+  standard('STANDARD', 'Standard'),
+  profession('PROFESSION', 'Profession'),
+  city('CITY', 'Current City'),
+  originCity('ORIGIN_CITY', 'Origin City');
+
+  const ViewMode(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  static ViewMode fromWire(String? value) {
+    return ViewMode.values.firstWhere(
+      (mode) => mode.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => ViewMode.standard,
+    );
+  }
+}
+
+enum AiStatus {
+  localRuleEngine('LOCAL_RULE_ENGINE', 'LOCAL RULE ENGINE'),
+  fastApiConnected('FASTAPI_AI_CONNECTED', 'FASTAPI AI CONNECTED'),
+  degraded('DEGRADED', 'DEGRADED');
+
+  const AiStatus(this.wireValue, this.badgeLabel);
+
+  final String wireValue;
+  final String badgeLabel;
+
+  static AiStatus fromWire(String? value) {
+    return AiStatus.values.firstWhere(
+      (status) => status.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => AiStatus.localRuleEngine,
+    );
+  }
+}
+
+enum Severity {
+  low('LOW', 'LOW'),
+  medium('MEDIUM', 'MEDIUM'),
+  high('HIGH', 'HIGH'),
+  critical('CRITICAL', 'CRITICAL');
+
+  const Severity(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  int get rank {
+    switch (this) {
+      case Severity.low:
+        return 1;
+      case Severity.medium:
+        return 2;
+      case Severity.high:
+        return 3;
+      case Severity.critical:
+        return 4;
+    }
+  }
+
+  static Severity fromWire(String? value) {
+    return Severity.values.firstWhere(
+      (s) => s.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => Severity.low,
+    );
+  }
+}
+
+enum EdgeType {
+  fatherOf('FATHER_OF', 'Father'),
+  motherOf('MOTHER_OF', 'Mother'),
+  spouseOf('SPOUSE_OF', 'Spouse'),
+  sameHousehold('SAME_HOUSEHOLD', 'Same HH'),
+  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'Cross-HH');
+
+  const EdgeType(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  static EdgeType fromWire(String? value) {
+    return EdgeType.values.firstWhere(
+      (e) => e.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => EdgeType.sameHousehold,
+    );
+  }
+}
+
+enum RecordStatus {
+  active('ACTIVE', 'Active'),
+  movedOut('MOVED_OUT', 'Moved Out'),
+  deceased('DECEASED', 'Deceased');
+
+  const RecordStatus(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  static RecordStatus fromWire(String? value) {
+    return RecordStatus.values.firstWhere(
+      (s) => s.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => RecordStatus.active,
+    );
+  }
+}
+
+enum LookupType {
+  nrc('NRC', 'e.g. 12/TaMaNa(N)142856'),
+  serialNumber('Household Serial', 'e.g. HH-101');
+
+  const LookupType(this.label, this.hint);
+
+  final String label;
+  final String hint;
+}
+
+enum RelationDirection {
+  up('UP', 'Parents'),
+  down('DOWN', 'Children'),
+  left('LEFT', 'Spouse / Siblings'),
+  right('RIGHT', 'Linked Household'),
+  all('ALL', 'All Relations');
+
+  const RelationDirection(this.wireValue, this.tooltip);
+
+  final String wireValue;
+  final String tooltip;
+}
