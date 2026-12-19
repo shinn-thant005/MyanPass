@@ -127,3 +127,14 @@ enum RelationDirection {
   final String wireValue;
   final String tooltip;
 }
+
+enum RelationType {
+  father('FATHER', 'Father'),
+  mother('MOTHER', 'Mother'),
+  spouse('SPOUSE', 'Spouse');
+
+  const RelationType(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+}

@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -81,7 +83,63 @@ public class Household {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected Household() {
+    public Household() {
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public void updateHeader(
+            String serialNumber,
+            String thaKaSaBlock,
+            String laWaSheetNo,
+            LocalDate dateOfEntry,
+            String houseNo,
+            String floorNo,
+            String roomNo,
+            String buildingNo,
+            String street,
+            String ward,
+            String villageTract,
+            String village,
+            String town,
+            String township,
+            String policeStation,
+            String stateDivision,
+            Integer totalMaleReported,
+            Integer totalFemaleReported,
+            LocalDate lastInspectedDate
+    ) {
+        this.serialNumber = serialNumber;
+        this.thaKaSaBlock = thaKaSaBlock;
+        this.laWaSheetNo = laWaSheetNo;
+        this.dateOfEntry = dateOfEntry;
+        this.houseNo = houseNo;
+        this.floorNo = floorNo;
+        this.roomNo = roomNo;
+        this.buildingNo = buildingNo;
+        this.street = street;
+        this.ward = ward;
+        this.villageTract = villageTract;
+        this.village = village;
+        this.town = town;
+        this.township = township;
+        this.policeStation = policeStation;
+        this.stateDivision = stateDivision;
+        this.totalMaleReported = totalMaleReported;
+        this.totalFemaleReported = totalFemaleReported;
+        this.lastInspectedDate = lastInspectedDate;
     }
 
     public Long getId() {

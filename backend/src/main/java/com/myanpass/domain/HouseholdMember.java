@@ -10,6 +10,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -25,8 +27,8 @@ public class HouseholdMember {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "household_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "household_id", nullable = true)
     private Household household;
 
     @Column(name = "sr_no", nullable = false)
@@ -125,7 +127,119 @@ public class HouseholdMember {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected HouseholdMember() {
+    public HouseholdMember() {
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        updatedAt = now;
+        if (recordStatus == null) {
+            recordStatus = RecordStatus.ACTIVE;
+        }
+        if (relationshipToHead == null || relationshipToHead.isBlank()) {
+            relationshipToHead = household == null ? "Unassigned" : "Member";
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public void assignHousehold(Household household, int srNo, String relationshipToHead) {
+        this.household = household;
+        this.srNo = srNo;
+        this.relationshipToHead = (relationshipToHead == null || relationshipToHead.isBlank())
+                ? (household == null ? "Unassigned" : "Member")
+                : relationshipToHead.trim();
+    }
+
+    public void updateDetails(
+            String fullNameMm,
+            String fullNameEn,
+            String aliases,
+            Short dobDay,
+            Short dobMonth,
+            Short dobYear,
+            LocalDate dateOfBirth,
+            String sex,
+            String fatherNameRaw,
+            String motherNameRaw,
+            String relationshipToHead,
+            String occupation,
+            String nrcTownshipCode,
+            String nrcSymbol,
+            String nrcSerial,
+            String nrcNumber,
+            String race,
+            String nationality,
+            String religion,
+            String remark,
+            String uidNumber,
+            String currentCity,
+            String originCity,
+            RecordStatus recordStatus
+    ) {
+        this.fullNameMm = fullNameMm;
+        this.fullNameEn = fullNameEn;
+        this.aliases = aliases;
+        this.dobDay = dobDay;
+        this.dobMonth = dobMonth;
+        this.dobYear = dobYear;
+        this.dateOfBirth = dateOfBirth;
+        this.sex = sex;
+        this.fatherNameRaw = fatherNameRaw;
+        this.motherNameRaw = motherNameRaw;
+        if (relationshipToHead != null && !relationshipToHead.isBlank()) {
+            this.relationshipToHead = relationshipToHead.trim();
+        }
+        this.occupation = occupation;
+        this.nrcTownshipCode = nrcTownshipCode;
+        this.nrcSymbol = nrcSymbol;
+        this.nrcSerial = nrcSerial;
+        this.nrcNumber = nrcNumber;
+        this.race = race;
+        this.nationality = nationality;
+        this.religion = religion;
+        this.remark = remark;
+        this.uidNumber = uidNumber;
+        this.currentCity = currentCity;
+        this.originCity = originCity;
+        if (recordStatus != null) {
+            this.recordStatus = recordStatus;
+        }
+    }
+
+    public void setFatherId(Long fatherId) {
+        this.fatherId = fatherId;
+    }
+
+    public void setMotherId(Long motherId) {
+        this.motherId = motherId;
+    }
+
+    public void setSpouseId(Long spouseId) {
+        this.spouseId = spouseId;
+    }
+
+    public void setCurrentCity(String currentCity) {
+        this.currentCity = currentCity;
+    }
+
+    public void setFatherNameRaw(String fatherNameRaw) {
+        this.fatherNameRaw = fatherNameRaw;
+    }
+
+    public void setMotherNameRaw(String motherNameRaw) {
+        this.motherNameRaw = motherNameRaw;
+    }
+
+    public void setRawSourceJson(String rawSourceJson) {
+        this.rawSourceJson = rawSourceJson;
     }
 
     public Long getId() {

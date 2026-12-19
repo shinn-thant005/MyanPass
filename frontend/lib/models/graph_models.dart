@@ -163,7 +163,7 @@ class MemberNode {
   });
 
   final int id;
-  final int householdId;
+  final int? householdId;
   final String? serialNumber;
   final int srNo;
   final int degree;
@@ -247,7 +247,7 @@ class MemberNode {
   factory MemberNode.fromJson(Map<String, dynamic> json) {
     return MemberNode(
       id: (json['id'] as num).toInt(),
-      householdId: (json['householdId'] as num).toInt(),
+      householdId: (json['householdId'] as num?)?.toInt(),
       serialNumber: json['serialNumber'] as String?,
       srNo: (json['srNo'] as num?)?.toInt() ?? 0,
       degree: (json['degree'] as num?)?.toInt() ?? 0,
@@ -524,6 +524,74 @@ class SystemStatus {
       fastApiBaseUrl: (json['fastApiBaseUrl'] as String?) ?? '',
       householdCount: (json['householdCount'] as num?)?.toInt() ?? 0,
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class MemberLookupItem {
+  const MemberLookupItem({
+    required this.id,
+    required this.fullNameEn,
+    this.fullNameMm,
+    this.nrcNumber,
+    this.householdId,
+    this.serialNumber,
+    this.township,
+    this.relationshipToHead,
+    this.sex,
+  });
+
+  final int id;
+  final String fullNameEn;
+  final String? fullNameMm;
+  final String? nrcNumber;
+  final int? householdId;
+  final String? serialNumber;
+  final String? township;
+  final String? relationshipToHead;
+  final String? sex;
+
+  String get subtitle {
+    final parts = <String>[
+      if (nrcNumber != null && nrcNumber!.isNotEmpty) nrcNumber!,
+      if (serialNumber != null && serialNumber!.isNotEmpty) serialNumber!,
+      if (township != null && township!.isNotEmpty) township!,
+      if (householdId == null) 'Unassigned',
+    ];
+    return parts.join(' · ');
+  }
+
+  factory MemberLookupItem.fromJson(Map<String, dynamic> json) {
+    return MemberLookupItem(
+      id: (json['id'] as num).toInt(),
+      fullNameEn: (json['fullNameEn'] as String?) ?? 'Unknown',
+      fullNameMm: json['fullNameMm'] as String?,
+      nrcNumber: json['nrcNumber'] as String?,
+      householdId: (json['householdId'] as num?)?.toInt(),
+      serialNumber: json['serialNumber'] as String?,
+      township: json['township'] as String?,
+      relationshipToHead: json['relationshipToHead'] as String?,
+      sex: json['sex'] as String?,
+    );
+  }
+}
+
+class HouseholdCreatedResponse {
+  const HouseholdCreatedResponse({
+    required this.household,
+    required this.members,
+  });
+
+  final HouseholdHeader household;
+  final List<MemberNode> members;
+
+  factory HouseholdCreatedResponse.fromJson(Map<String, dynamic> json) {
+    return HouseholdCreatedResponse(
+      household: HouseholdHeader.fromJson(json['household'] as Map<String, dynamic>),
+      members: (json['members'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(MemberNode.fromJson)
+          .toList(),
     );
   }
 }

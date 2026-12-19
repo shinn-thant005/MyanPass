@@ -96,6 +96,14 @@ Cross-checking **`HH-101` (degree 2)** surfaces all 3 intentional anomalies:
 | `GET` | `/api/v1/households` | Summary list of households for quick-pick UI chips |
 | `GET` | `/api/v1/households/tree?nrc=...&uid=...&serialNumber=...&degree=0..3&viewMode=STANDARD` | Parameterized PostgreSQL `WITH RECURSIVE` graph traversal (`degree=0` drops a single NRC node or single household only) |
 | `GET` | `/api/v1/citizens/{id}/relations?direction=UP|DOWN|LEFT|RIGHT|ALL&viewMode=STANDARD` | Lightweight 1-hop directional branching (`UP` = parents, `DOWN` = children, `LEFT` = spouse/siblings, `RIGHT` = same/linked household) |
+| `GET` | `/api/v1/citizens/lookup?q=...` | Autocomplete lookup by NRC, Burmese/English name, or household serial |
+| `POST` | `/api/v1/households` | Create a Form 66/6 household (optionally attaching `existingMemberIds[]`) |
+| `PUT` | `/api/v1/households/{id}` | Update household header details |
+| `POST` | `/api/v1/citizens` | Create a Form 66/6 citizen (`householdId`, `nrcNumber`, `uidNumber` all optional) |
+| `PUT` | `/api/v1/citizens/{id}` | Update an existing citizen's Form 66/6 details |
+| `POST` | `/api/v1/citizens/link` | Link `sourceMemberId` as `FATHER`, `MOTHER`, or symmetric `SPOUSE` of `targetMemberId` |
+| `DELETE` | `/api/v1/citizens/{id}/link?relationType=FATHER|MOTHER|SPOUSE` | Unlink relationship cleanly (symmetric for `SPOUSE`) without deleting citizen records |
+| `POST` | `/api/v1/citizens/{id}/move-household` | Move/assign an existing citizen to another household (`targetHouseholdId`, `relationshipToHead`) |
 | `POST` | `/api/v1/query/nl` | Body `{ "prompt": "Show profession hierarchy for HH-101" }` — parses intent via `AiClientPort`, returns graph + `viewMode` + `explanation` + `aiStatus` |
 | `POST` | `/api/v1/verify/cross-check` | Body `{ "serialNumber": "HH-101", "degree": 2, "viewMode": "STANDARD" }` — audits 1..2° subgraph, returns `riskScore`, `severity`, `findings[]`, `aiStatus` |
 

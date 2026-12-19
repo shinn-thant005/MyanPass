@@ -38,10 +38,11 @@ public class HouseholdGraphMapper {
     public MemberNodeDto toNodeDto(HouseholdMember member, int degree, ViewMode viewMode) {
         String primaryLabel = projectPrimaryLabel(member, viewMode);
         String secondaryLabel = projectSecondaryLabel(member, viewMode);
+        Household hh = member.getHousehold();
         return new MemberNodeDto(
                 member.getId(),
-                member.getHousehold().getId(),
-                member.getHousehold().getSerialNumber(),
+                hh == null ? null : hh.getId(),
+                hh == null ? null : hh.getSerialNumber(),
                 member.getSrNo(),
                 degree,
                 primaryLabel,
@@ -74,7 +75,7 @@ public class HouseholdGraphMapper {
                 member.getOriginCity(),
                 member.getRecordStatus(),
                 member.getRawSourceJson(),
-                toHeaderDto(member.getHousehold())
+                hh == null ? null : toHeaderDto(hh)
         );
     }
 

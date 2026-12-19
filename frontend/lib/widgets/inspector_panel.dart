@@ -6,6 +6,7 @@ import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../state/workstation_controller.dart';
 import 'ai_status_badge.dart';
+import 'entity_forms.dart';
 import 'tree_layout.dart';
 
 class InspectorPanel extends StatefulWidget {
@@ -56,9 +57,11 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
             padding: const EdgeInsets.only(left: 14, right: 6, top: 6),
             child: Row(
               children: [
-                const Text(
-                  'INSPECTOR',
-                  style: TextStyle(
+                Text(
+                  controller.selectedHousehold != null && controller.selectedNode == null
+                      ? 'HOUSEHOLD'
+                      : 'INSPECTOR',
+                  style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.9,
@@ -66,6 +69,26 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                   ),
                 ),
                 const Spacer(),
+                if (controller.selectedNode != null) ...[
+                  IconButton(
+                    tooltip: 'Link to another person',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF0F766E)),
+                    onPressed: () => showManualLinkPickerDialog(context, source: controller.selectedNode!),
+                  ),
+                  IconButton(
+                    tooltip: 'Edit Form 66/6 record',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF0F4C5C)),
+                    onPressed: () => showPersonFormDialog(context, editing: controller.selectedNode!),
+                  ),
+                ] else if (controller.selectedHousehold != null)
+                  IconButton(
+                    tooltip: 'Edit household header',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF0F4C5C)),
+                    onPressed: () => showHouseholdFormDialog(context, editing: controller.selectedHousehold!),
+                  ),
                 IconButton(
                   tooltip: 'Collapse Inspector',
                   visualDensity: VisualDensity.compact,
@@ -136,13 +159,69 @@ class _Form66DetailsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<WorkstationController>();
     final node = controller.selectedNode;
+    final selectedHh = controller.selectedHousehold;
+
+    if (node == null && selectedHh != null) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.home_work_outlined, size: 24, color: Color(0xFF0F4C5C)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        selectedHh.serialNumber ?? 'HH#${selectedHh.id}',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                      ),
+                      Text(
+                        selectedHh.township ?? selectedHh.stateDivision ?? 'Form 66/6 Household',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => showHouseholdFormDialog(context, editing: selectedHh),
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          const _SectionHeader(title: 'Household Header (Form 66/6)', icon: Icons.fact_check_outlined),
+          _CopyableFieldRow(label: 'Serial Number', value: selectedHh.serialNumber ?? 'Legacy / Unassigned'),
+          _FieldRow(label: 'Tha Ka Sa Block', value: selectedHh.thaKaSaBlock),
+          _FieldRow(label: 'La Wa Sheet No.', value: selectedHh.laWaSheetNo),
+          _FieldRow(label: 'Date of Entry', value: selectedHh.dateOfEntry),
+          _FieldRow(label: 'Address', value: selectedHh.formattedAddress),
+          _FieldRow(label: 'Police Station', value: selectedHh.policeStation),
+          _FieldRow(
+            label: 'Reported Headcount',
+            value: 'Male: ${selectedHh.totalMaleReported ?? '—'}  |  Female: ${selectedHh.totalFemaleReported ?? '—'}',
+          ),
+          _FieldRow(label: 'Last Inspected', value: selectedHh.lastInspectedDate),
+        ],
+      );
+    }
 
     if (node == null) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Click any citizen card on the family tree canvas to inspect all 17 Form 66/6 columns and e-ID extensions.',
+            'Click any citizen card or household frame header to inspect and edit Form 66/6 details.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
           ),

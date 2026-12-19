@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../state/workstation_controller.dart';
 import 'ai_status_badge.dart';
+import 'entity_forms.dart';
 
 class TopToolbar extends StatefulWidget {
   const TopToolbar({super.key});
@@ -161,7 +162,58 @@ class _TopToolbarState extends State<TopToolbar> {
                 ),
               ),
 
-              // 2. Separate "Ask AI..." toggle pill
+              // 2. Compact + Add dropdown menu (New Person | New Household)
+              PopupMenuButton<String>(
+                tooltip: 'Add Person or Household',
+                onSelected: (choice) {
+                  if (choice == 'person') {
+                    showPersonFormDialog(context);
+                  } else if (choice == 'household') {
+                    showHouseholdFormDialog(context);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
+                    value: 'person',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.person_add_alt_1_outlined, size: 18, color: Color(0xFF0F4C5C)),
+                      title: Text('New Person', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'household',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.add_home_work_outlined, size: 18, color: Color(0xFF0F4C5C)),
+                      title: Text('New Household', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ],
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F4C5C),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                      SizedBox(width: 4),
+                      Text(
+                        'Add',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 3. Separate "Ask AI..." toggle pill
               InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: () => setState(() => _aiBarExpanded = !_aiBarExpanded),

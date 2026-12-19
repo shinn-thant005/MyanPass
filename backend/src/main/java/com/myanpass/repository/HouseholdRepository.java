@@ -14,6 +14,10 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("SELECT h FROM Household h WHERE LOWER(h.serialNumber) = LOWER(:serialNumber)")
     Optional<Household> findBySerialNumberIgnoreCase(@Param("serialNumber") String serialNumber);
 
+    boolean existsBySerialNumberIgnoreCase(String serialNumber);
+
+    boolean existsBySerialNumberIgnoreCaseAndIdNot(String serialNumber, Long id);
+
     @Query("""
             SELECT new com.myanpass.dto.HouseholdSummaryDto(
                 h.id,

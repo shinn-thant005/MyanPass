@@ -105,7 +105,8 @@ public class HouseholdGraphService {
         List<HouseholdMember> members = memberRepository.findAllByIdInWithHousehold(memberDepths.keySet());
         members.sort(Comparator
                 .comparingInt((HouseholdMember m) -> memberDepths.getOrDefault(m.getId(), Integer.MAX_VALUE))
-                .thenComparing(m -> m.getHousehold().getSerialNumber() == null ? "" : m.getHousehold().getSerialNumber())
+                .thenComparing(m -> (m.getHousehold() == null || m.getHousehold().getSerialNumber() == null)
+                        ? "" : m.getHousehold().getSerialNumber())
                 .thenComparingInt(HouseholdMember::getSrNo));
 
         Map<Long, HouseholdMember> memberById = new HashMap<>();
@@ -113,7 +114,9 @@ public class HouseholdGraphService {
         List<MemberNodeDto> nodes = new ArrayList<>(members.size());
         for (HouseholdMember m : members) {
             memberById.put(m.getId(), m);
-            householdIds.add(m.getHousehold().getId());
+            if (m.getHousehold() != null) {
+                householdIds.add(m.getHousehold().getId());
+            }
             nodes.add(mapper.toNodeDto(m, memberDepths.getOrDefault(m.getId(), 0), effectiveMode));
         }
 
@@ -191,14 +194,17 @@ public class HouseholdGraphService {
         }
 
         if (effectiveDir == RelationDirection.RIGHT || effectiveDir == RelationDirection.ALL) {
-            for (HouseholdMember peer : memberRepository.findHouseholdPeers(
-                    anchor.getHousehold().getId(), anchor.getId())) {
-                collected.put(peer.getId(), peer);
+            if (anchor.getHousehold() != null) {
+                for (HouseholdMember peer : memberRepository.findHouseholdPeers(
+                        anchor.getHousehold().getId(), anchor.getId())) {
+                    collected.put(peer.getId(), peer);
+                }
             }
             if (anchor.getDateOfBirth() != null && (anchor.getFatherId() != null || anchor.getMotherId() != null)) {
+                Long anchorHhId = anchor.getHousehold() == null ? null : anchor.getHousehold().getId();
                 for (HouseholdMember candidate : memberRepository.findTransferCandidates(
                         anchor.getId(),
-                        anchor.getHousehold().getId(),
+                        anchorHhId,
                         anchor.getSex(),
                         anchor.getDateOfBirth(),
                         anchor.getFatherId(),
@@ -211,13 +217,16 @@ public class HouseholdGraphService {
         List<HouseholdMember> members = new ArrayList<>(collected.values());
         members.sort(Comparator
                 .comparingInt((HouseholdMember m) -> Objects.equals(m.getId(), anchor.getId()) ? 0 : 1)
-                .thenComparing(m -> m.getHousehold().getSerialNumber() == null ? "" : m.getHousehold().getSerialNumber())
+                .thenComparing(m -> (m.getHousehold() == null || m.getHousehold().getSerialNumber() == null)
+                        ? "" : m.getHousehold().getSerialNumber())
                 .thenComparingInt(HouseholdMember::getSrNo));
 
         Set<Long> householdIds = new HashSet<>();
         List<MemberNodeDto> nodes = new ArrayList<>(members.size());
         for (HouseholdMember m : members) {
-            householdIds.add(m.getHousehold().getId());
+            if (m.getHousehold() != null) {
+                householdIds.add(m.getHousehold().getId());
+            }
             int depth = Objects.equals(m.getId(), anchor.getId()) ? 0 : 1;
             nodes.add(mapper.toNodeDto(m, depth, effectiveMode));
         }
@@ -237,11 +246,12 @@ public class HouseholdGraphService {
 
         for (HouseholdMember member : members) {
             Long childId = member.getId();
-            Long childHhId = member.getHousehold().getId();
+            Long childHhId = member.getHousehold() == null ? null : member.getHousehold().getId();
 
             if (member.getFatherId() != null && memberById.containsKey(member.getFatherId())) {
                 HouseholdMember father = memberById.get(member.getFatherId());
-                boolean crossHh = !Objects.equals(father.getHousehold().getId(), childHhId);
+                Long fatherHhId = father.getHousehold() == null ? null : father.getHousehold().getId();
+                boolean crossHh = !Objects.equals(fatherHhId, childHhId);
                 addEdge(edges, emittedKeys, father.getId(), childId, EdgeType.FATHER_OF, "Father", crossHh);
                 kinshipConnectedIds.add(father.getId());
                 kinshipConnectedIds.add(childId);
@@ -253,7 +263,8 @@ public class HouseholdGraphService {
 
             if (member.getMotherId() != null && memberById.containsKey(member.getMotherId())) {
                 HouseholdMember mother = memberById.get(member.getMotherId());
-                boolean crossHh = !Objects.equals(mother.getHousehold().getId(), childHhId);
+                Long motherHhId = mother.getHousehold() == null ? null : mother.getHousehold().getId();
+                boolean crossHh = !Objects.equals(motherHhId, childHhId);
                 addEdge(edges, emittedKeys, mother.getId(), childId, EdgeType.MOTHER_OF, "Mother", crossHh);
                 kinshipConnectedIds.add(mother.getId());
                 kinshipConnectedIds.add(childId);
@@ -265,9 +276,10 @@ public class HouseholdGraphService {
 
             if (member.getSpouseId() != null && memberById.containsKey(member.getSpouseId())) {
                 HouseholdMember spouse = memberById.get(member.getSpouseId());
+                Long spouseHhId = spouse.getHousehold() == null ? null : spouse.getHousehold().getId();
                 long a = Math.min(childId, spouse.getId());
                 long b = Math.max(childId, spouse.getId());
-                boolean crossHh = !Objects.equals(spouse.getHousehold().getId(), childHhId);
+                boolean crossHh = !Objects.equals(spouseHhId, childHhId);
                 addEdge(edges, emittedKeys, a, b, EdgeType.SPOUSE_OF, "Spouse", crossHh);
                 kinshipConnectedIds.add(a);
                 kinshipConnectedIds.add(b);
@@ -280,7 +292,9 @@ public class HouseholdGraphService {
         // Group same-household members so any member without a direct kinship link stays visibly attached to head.
         Map<Long, List<HouseholdMember>> byHousehold = new HashMap<>();
         for (HouseholdMember m : members) {
-            byHousehold.computeIfAbsent(m.getHousehold().getId(), k -> new ArrayList<>()).add(m);
+            if (m.getHousehold() != null) {
+                byHousehold.computeIfAbsent(m.getHousehold().getId(), k -> new ArrayList<>()).add(m);
+            }
         }
         for (List<HouseholdMember> hhMembers : byHousehold.values()) {
             if (hhMembers.size() < 2) {
@@ -306,7 +320,9 @@ public class HouseholdGraphService {
             HouseholdMember a = members.get(i);
             for (int j = i + 1; j < members.size(); j++) {
                 HouseholdMember b = members.get(j);
-                if (Objects.equals(a.getHousehold().getId(), b.getHousehold().getId())) {
+                Long hhA = a.getHousehold() == null ? null : a.getHousehold().getId();
+                Long hhB = b.getHousehold() == null ? null : b.getHousehold().getId();
+                if (Objects.equals(hhA, hhB)) {
                     continue;
                 }
                 if (!Objects.equals(a.getSex(), b.getSex())) {

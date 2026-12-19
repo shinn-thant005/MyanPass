@@ -92,15 +92,16 @@ Map<int, Offset> computeInitialPositions(List<MemberNode> nodes, Offset center) 
   }
   final maxGen = genMap.values.reduce(math.max);
 
-  // Group into households ordered cleanly.
+  // Group into households ordered cleanly; standalone citizens (null householdId) sit in their own bucket.
   final byHh = <int, List<MemberNode>>{};
   for (final n in nodes) {
-    byHh.putIfAbsent(n.householdId, () => []).add(n);
+    final groupKey = n.householdId ?? -(n.id);
+    byHh.putIfAbsent(groupKey, () => []).add(n);
   }
   final hhIds = byHh.keys.toList()
     ..sort((a, b) {
-      final sa = byHh[a]!.first.serialNumber ?? '';
-      final sb = byHh[b]!.first.serialNumber ?? '';
+      final sa = byHh[a]!.first.serialNumber ?? 'ZZZ-${a.abs()}';
+      final sb = byHh[b]!.first.serialNumber ?? 'ZZZ-${b.abs()}';
       return sa.compareTo(sb);
     });
 
@@ -229,11 +230,14 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
   List<MemberNode> nodes,
   Map<int, Offset> positions, {
   required bool showSingleNodeFrames,
+  Map<int, HouseholdHeader> emptyHouseholds = const {},
+  Map<int, Offset> emptyHouseholdPositions = const {},
 }) {
   final byHh = <int, List<MemberNode>>{};
   for (final n in nodes) {
-    if (!positions.containsKey(n.id)) continue;
-    byHh.putIfAbsent(n.householdId, () => []).add(n);
+    final hhId = n.householdId;
+    if (hhId == null || !positions.containsKey(n.id)) continue;
+    byHh.putIfAbsent(hhId, () => []).add(n);
   }
 
   const padLeft = 22.0;
@@ -278,6 +282,32 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
           minY - padTop,
           maxX + padRight,
           maxY + padBottom,
+        ),
+      ),
+    );
+  }
+
+  // Also draw newly created empty household frames so users can drag citizens straight into them.
+  for (final entry in emptyHouseholds.entries) {
+    if (byHh.containsKey(entry.key)) continue;
+    final origin = emptyHouseholdPositions[entry.key];
+    if (origin == null) continue;
+    final header = entry.value;
+    final subtitleParts = [
+      if (header.township != null && header.township!.isNotEmpty) header.township!,
+      if (header.stateDivision != null && header.stateDivision!.isNotEmpty) header.stateDivision!,
+      'Empty — drop citizen here',
+    ];
+    frames.add(
+      HouseholdFrame(
+        householdId: entry.key,
+        serialNumber: header.serialNumber ?? 'HH#${header.id}',
+        subtitle: subtitleParts.join(' · '),
+        rect: Rect.fromLTWH(
+          origin.dx,
+          origin.dy,
+          TreeLayoutMetrics.nodeWidth + padLeft + padRight,
+          TreeLayoutMetrics.nodeHeight + padTop + padBottom,
         ),
       ),
     );

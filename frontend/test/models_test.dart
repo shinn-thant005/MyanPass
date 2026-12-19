@@ -150,4 +150,49 @@ void main() {
     expect(AiStatus.fromWire('FASTAPI_AI_CONNECTED').badgeLabel, 'FASTAPI AI CONNECTED');
     expect(AiStatus.fromWire('DEGRADED').badgeLabel, 'DEGRADED');
   });
+
+  test('Standalone citizen without householdId or NRC parses and lays out cleanly', () {
+    final standalone = MemberNode.fromJson({
+      'id': 99,
+      'householdId': null,
+      'serialNumber': null,
+      'srNo': 1,
+      'degree': 0,
+      'primaryLabel': 'Baby Tun',
+      'secondaryLabel': 'မောင်ထွန်း',
+      'fullNameEn': 'Baby Tun',
+      'sex': 'M',
+      'relationshipToHead': 'Unassigned',
+      'nrcNumber': null,
+      'recordStatus': 'ACTIVE',
+    });
+
+    expect(standalone.householdId, isNull);
+    expect(standalone.isMinorWithoutNrc, isTrue);
+
+    final positions = computeInitialPositions([standalone], const Offset(1700, 1200));
+    expect(positions.containsKey(99), isTrue);
+
+    final frames = computeDynamicHouseholdFrames(
+      [standalone],
+      positions,
+      showSingleNodeFrames: true,
+    );
+    expect(frames, isEmpty);
+  });
+
+  test('Empty newly created household renders as a drop-target frame', () {
+    const emptyHh = HouseholdHeader(id: 10, serialNumber: 'HH-105', township: 'Kamayut');
+    final frames = computeDynamicHouseholdFrames(
+      const [],
+      const {},
+      showSingleNodeFrames: true,
+      emptyHouseholds: const {10: emptyHh},
+      emptyHouseholdPositions: const {10: Offset(1400, 1000)},
+    );
+
+    expect(frames.length, 1);
+    expect(frames.single.serialNumber, 'HH-105');
+    expect(frames.single.subtitle, contains('Kamayut'));
+  });
 }

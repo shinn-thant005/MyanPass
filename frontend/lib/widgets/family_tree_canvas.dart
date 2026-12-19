@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../state/workstation_controller.dart';
+import 'entity_forms.dart';
 import 'tree_layout.dart';
 
 class FamilyTreeCanvas extends StatefulWidget {
@@ -51,6 +52,85 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
     _transformController.value = focalMatrix * current;
   }
 
+  GraphEdge? _hitTestUnlinkableEdge(
+    Offset canvasPoint,
+    List<GraphEdge> edges,
+    Map<int, Offset> positions,
+  ) {
+    const threshold = 12.0;
+    GraphEdge? best;
+    double bestDist = threshold;
+
+    for (final edge in edges) {
+      if (edge.edgeType != EdgeType.fatherOf &&
+          edge.edgeType != EdgeType.motherOf &&
+          edge.edgeType != EdgeType.spouseOf) {
+        continue;
+      }
+      final srcPos = positions[edge.sourceId];
+      final dstPos = positions[edge.targetId];
+      if (srcPos == null || dstPos == null) continue;
+
+      final srcRect = Rect.fromLTWH(srcPos.dx, srcPos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
+      final dstRect = Rect.fromLTWH(dstPos.dx, dstPos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
+      final (start, end, verticalAxis) = computeDynamicPorts(srcRect, dstRect);
+      final path = buildConnectorPath(start, end, verticalAxis);
+
+      for (final metric in path.computeMetrics()) {
+        const samples = 24;
+        for (int i = 0; i <= samples; i++) {
+          final tangent = metric.getTangentForOffset(metric.length * i / samples);
+          if (tangent == null) continue;
+          final d = (tangent.position - canvasPoint).distance;
+          if (d < bestDist) {
+            bestDist = d;
+            best = edge;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  Offset? _edgeMidpoint(GraphEdge edge, Map<int, Offset> positions) {
+    final srcPos = positions[edge.sourceId];
+    final dstPos = positions[edge.targetId];
+    if (srcPos == null || dstPos == null) return null;
+    final srcRect = Rect.fromLTWH(srcPos.dx, srcPos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
+    final dstRect = Rect.fromLTWH(dstPos.dx, dstPos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
+    final (start, end, verticalAxis) = computeDynamicPorts(srcRect, dstRect);
+    final path = buildConnectorPath(start, end, verticalAxis);
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return (start + end) / 2;
+    return metrics.first.getTangentForOffset(metrics.first.length / 2)?.position ?? (start + end) / 2;
+  }
+
+  Future<void> _confirmUnlink(BuildContext context, WorkstationController controller, GraphEdge edge) async {
+    final src = controller.findNodeById(edge.sourceId)?.fullNameEn ?? '#${edge.sourceId}';
+    final dst = controller.findNodeById(edge.targetId)?.fullNameEn ?? '#${edge.targetId}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Relationship Link', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        content: Text(
+          'Unlink ${edge.edgeType.label} relationship between "$src" and "$dst"?\nNeither citizen record will be deleted.',
+          style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Unlink'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await controller.unlinkEdge(edge);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<WorkstationController>();
@@ -72,14 +152,9 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
         final nodes = controller.nodes;
         final positions = controller.nodePositions;
         final edges = controller.edges;
-        final frames = computeDynamicHouseholdFrames(
-          nodes,
-          positions,
-          showSingleNodeFrames: controller.alwaysShowSingleHouseholdFrame,
-        );
+        final frames = controller.activeFrames;
         final flagged = controller.flaggedSeverityByNodeId;
 
-        // Layer ordering: regular nodes first, selected node above them, dragged node on top.
         final orderedNodes = [...nodes]..sort((a, b) {
             final scoreA = a.id == controller.draggingNodeId
                 ? 2
@@ -90,16 +165,18 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
             return scoreA.compareTo(scoreB);
           });
 
+        final selectedEdge = controller.selectedEdge;
+        final selectedEdgeMid = selectedEdge == null ? null : _edgeMidpoint(selectedEdge, positions);
+
         return Stack(
           children: [
-            // Background + Interactive zoom/pan canvas
             Positioned.fill(
               child: ColoredBox(
                 color: const Color(0xFFF8FAFC),
                 child: InteractiveViewer(
                   transformationController: _transformController,
                   constrained: false,
-                  panEnabled: controller.draggingNodeId == null,
+                  panEnabled: controller.draggingNodeId == null && controller.linkingSourceNodeId == null,
                   boundaryMargin: const EdgeInsets.all(600),
                   minScale: 0.3,
                   maxScale: 2.4,
@@ -109,18 +186,68 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        // Dot grid, dynamic household frames, and live dynamic connectors
+                        // Background grid, household frames, live edges, and temp link drag line
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _CanvasPainter(
-                              positions: positions,
-                              edges: edges,
-                              frames: frames,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTapUp: (details) {
+                              final hit = _hitTestUnlinkableEdge(details.localPosition, edges, positions);
+                              controller.selectEdge(hit);
+                            },
+                            child: CustomPaint(
+                              painter: _CanvasPainter(
+                                positions: positions,
+                                edges: edges,
+                                frames: frames,
+                                selectedEdge: selectedEdge,
+                                highlightedFrameId: controller.hoveredHouseholdFrameId,
+                                selectedHouseholdId: controller.selectedHousehold?.id,
+                                linkingSourceId: controller.linkingSourceNodeId,
+                                linkingCursor: controller.linkingCursorPos,
+                              ),
                             ),
                           ),
                         ),
 
-                        // Draggable citizen cards with 4-way click-to-branch controls
+                        // Clickable household frame header pills (click to inspect/edit household)
+                        for (final frame in frames)
+                          Positioned(
+                            left: frame.rect.left + 10,
+                            top: frame.rect.top + 6,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => controller.selectHouseholdFrame(frame),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      frame.serialNumber,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0F4C5C),
+                                      ),
+                                    ),
+                                    if (frame.subtitle.isNotEmpty)
+                                      Text(
+                                        '  ·  ${frame.subtitle}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    const SizedBox(width: 5),
+                                    const Icon(Icons.edit_outlined, size: 12, color: Color(0xFF94A3B8)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // Draggable citizen cards with 4-way branching + Link mode port dot
                         for (final node in orderedNodes)
                           if (positions[node.id] case final Offset pos)
                             Positioned(
@@ -131,10 +258,12 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                               height: TreeLayoutMetrics.nodeHeight + _handlePad * 2,
                               child: _DraggableNodeWithHandles(
                                 node: node,
+                                nodeTopLeft: pos,
                                 viewMode: controller.viewMode,
                                 handlePad: _handlePad,
                                 isSelected: controller.selectedNode?.id == node.id,
                                 isDragging: controller.draggingNodeId == node.id,
+                                isLinkTargetHovered: controller.linkingHoveredTargetNodeId == node.id,
                                 flaggedSeverity: flagged[node.id],
                                 findingCount: controller.findingCountForNode(node.id),
                                 upState: controller.directionState(node, RelationDirection.up),
@@ -148,10 +277,83 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                                 onTap: () => controller.selectNode(node, openDrawer: true),
                                 onPanStart: () => controller.startDraggingNode(node.id),
                                 onPanUpdate: (delta) => controller.moveNodeBy(node.id, delta),
-                                onPanEnd: controller.endDraggingNode,
+                                onPanEnd: () async {
+                                  final targetFrame = controller.endDraggingNode();
+                                  if (targetFrame != null && mounted) {
+                                    await showMoveHouseholdDialog(
+                                      context,
+                                      member: node,
+                                      targetFrame: targetFrame,
+                                    );
+                                  }
+                                },
+                                onLinkStart: (canvasStart) => controller.startLinking(node.id, canvasStart),
+                                onLinkUpdate: (canvasPos) => controller.updateLinkingCursor(canvasPos),
+                                onLinkEnd: () async {
+                                  final targetNodeId = controller.linkingHoveredTargetNodeId;
+                                  final targetHhId = controller.hoveredHouseholdFrameId;
+                                  controller.cancelLinking();
+
+                                  if (!mounted) return;
+                                  if (targetNodeId != null) {
+                                    final targetNode = controller.findNodeById(targetNodeId);
+                                    if (targetNode != null) {
+                                      await showLinkRelationDialog(context, source: node, target: targetNode);
+                                    }
+                                  } else if (targetHhId != null && targetHhId != node.householdId) {
+                                    HouseholdFrame? frame;
+                                    for (final f in controller.activeFrames) {
+                                      if (f.householdId == targetHhId) {
+                                        frame = f;
+                                        break;
+                                      }
+                                    }
+                                    if (frame != null) {
+                                      await showMoveHouseholdDialog(context, member: node, targetFrame: frame);
+                                    }
+                                  }
+                                },
                                 onExpand: (dir) => controller.expandDirection(node.id, dir),
                               ),
                             ),
+
+                        // Floating Unlink chip anchored to selected edge midpoint
+                        if (selectedEdge != null && selectedEdgeMid != null)
+                          Positioned(
+                            left: selectedEdgeMid.dx - 52,
+                            top: selectedEdgeMid.dy - 18,
+                            child: Material(
+                              elevation: 4,
+                              color: const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () => _confirmUnlink(context, controller, selectedEdge),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: const Color(0xFFDC2626)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.link_off_rounded, size: 13, color: Color(0xFFDC2626)),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Unlink ${selectedEdge.edgeType.label}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF991B1B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -159,8 +361,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
               ),
             ),
 
-            // Minimal empty-canvas prompt when no nodes are dropped yet
-            if (nodes.isEmpty && !controller.isLoadingGraph)
+            if (nodes.isEmpty && controller.emptyHouseholds.isEmpty && !controller.isLoadingGraph)
               Center(
                 child: _EmptyCanvasPrompt(
                   onTryNrc: () {
@@ -171,11 +372,11 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                     controller.setLookupType(LookupType.serialNumber);
                     controller.searchStructured('HH-101');
                   },
+                  onTryAddPerson: () => showPersonFormDialog(context),
                   onTryAi: () => controller.runNaturalLanguageQuery('Show profession hierarchy for HH-101'),
                 ),
               ),
 
-            // Subtle floating canvas status toast
             if (controller.infoMessage != null)
               Positioned(
                 top: 12,
@@ -195,10 +396,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                       children: [
                         const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF0F4C5C)),
                         const SizedBox(width: 6),
-                        Text(
-                          controller.infoMessage!,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
-                        ),
+                        Text(controller.infoMessage!, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
                         const SizedBox(width: 4),
                         InkWell(
                           onTap: controller.clearInfo,
@@ -210,7 +408,6 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                 ),
               ),
 
-            // Bottom-left compact zoom toolbar & edge legend
             Positioned(
               bottom: 14,
               left: 14,
@@ -252,7 +449,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
               ),
             ),
 
-            if (controller.isLoadingGraph)
+            if (controller.isLoadingGraph || controller.isSaving)
               const Positioned(
                 top: 0,
                 left: 0,
@@ -269,10 +466,12 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
 class _DraggableNodeWithHandles extends StatefulWidget {
   const _DraggableNodeWithHandles({
     required this.node,
+    required this.nodeTopLeft,
     required this.viewMode,
     required this.handlePad,
     required this.isSelected,
     required this.isDragging,
+    required this.isLinkTargetHovered,
     this.flaggedSeverity,
     required this.findingCount,
     required this.upState,
@@ -287,14 +486,19 @@ class _DraggableNodeWithHandles extends StatefulWidget {
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
+    required this.onLinkStart,
+    required this.onLinkUpdate,
+    required this.onLinkEnd,
     required this.onExpand,
   });
 
   final MemberNode node;
+  final Offset nodeTopLeft;
   final ViewMode viewMode;
   final double handlePad;
   final bool isSelected;
   final bool isDragging;
+  final bool isLinkTargetHovered;
   final Severity? flaggedSeverity;
   final int findingCount;
   final (bool, String) upState;
@@ -309,6 +513,9 @@ class _DraggableNodeWithHandles extends StatefulWidget {
   final VoidCallback onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
+  final ValueChanged<Offset> onLinkStart;
+  final ValueChanged<Offset> onLinkUpdate;
+  final VoidCallback onLinkEnd;
   final ValueChanged<RelationDirection> onExpand;
 
   @override
@@ -317,6 +524,7 @@ class _DraggableNodeWithHandles extends StatefulWidget {
 
 class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
   bool _isHovered = false;
+  Offset _linkCursor = Offset.zero;
 
   @override
   Widget build(BuildContext context) {
@@ -328,10 +536,14 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
         widget.isRightLoading;
 
     final node = widget.node;
-    final borderColor = widget.flaggedSeverity != null
-        ? severityAccent(widget.flaggedSeverity!)
-        : (widget.isSelected ? const Color(0xFF0F4C5C) : const Color(0xFFCBD5E1));
-    final bgColor = widget.flaggedSeverity != null ? severitySurface(widget.flaggedSeverity!) : Colors.white;
+    final borderColor = widget.isLinkTargetHovered
+        ? const Color(0xFF0F766E)
+        : (widget.flaggedSeverity != null
+            ? severityAccent(widget.flaggedSeverity!)
+            : (widget.isSelected ? const Color(0xFF0F4C5C) : const Color(0xFFCBD5E1)));
+    final bgColor = widget.isLinkTargetHovered
+        ? const Color(0xFFCCFBF1)
+        : (widget.flaggedSeverity != null ? severitySurface(widget.flaggedSeverity!) : Colors.white);
     final isMovedOut = node.recordStatus == RecordStatus.movedOut;
     final primary = node.projectedPrimaryLabel(widget.viewMode);
     final secondary = node.projectedSecondaryLabel(widget.viewMode);
@@ -342,7 +554,6 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Main draggable citizen card inset inside the hit-testable handle halo
           Padding(
             padding: EdgeInsets.all(widget.handlePad),
             child: GestureDetector(
@@ -355,7 +566,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               child: MouseRegion(
                 cursor: widget.isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  duration: const Duration(milliseconds: 110),
                   width: TreeLayoutMetrics.nodeWidth,
                   height: TreeLayoutMetrics.nodeHeight,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -364,7 +575,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: borderColor,
-                      width: (widget.isSelected || widget.flaggedSeverity != null) ? 2.0 : 1.15,
+                      width: (widget.isSelected || widget.flaggedSeverity != null || widget.isLinkTargetHovered) ? 2.2 : 1.15,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -382,23 +593,25 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              '${node.serialNumber ?? 'HH'} · ${node.relationshipToHead}',
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF475569),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(5),
                               ),
-                              overflow: TextOverflow.ellipsis,
+                              child: Text(
+                                '${node.serialNumber ?? 'Unassigned'} · ${node.relationshipToHead}',
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF475569),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 4),
                           if (widget.flaggedSeverity != null)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -476,9 +689,50 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
             ),
           ),
 
-          // 4-way click-to-branch directional buttons (Up / Down / Left / Right)
+          // Link mode port dot (top-right corner: drag onto another person or household frame)
+          if (showHandles && !widget.isDragging)
+            Positioned(
+              top: widget.handlePad - 10,
+              right: widget.handlePad - 10,
+              child: Tooltip(
+                message: 'Drag to link to a person or move into a household',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) {
+                    _linkCursor = Offset(
+                      widget.nodeTopLeft.dx + TreeLayoutMetrics.nodeWidth,
+                      widget.nodeTopLeft.dy,
+                    );
+                    widget.onLinkStart(_linkCursor);
+                  },
+                  onPanUpdate: (details) {
+                    _linkCursor += details.delta;
+                    widget.onLinkUpdate(_linkCursor);
+                  },
+                  onPanEnd: (_) => widget.onLinkEnd(),
+                  onPanCancel: widget.onLinkEnd,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.precise,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x300F172A), blurRadius: 4, offset: Offset(0, 1)),
+                        ],
+                      ),
+                      child: const Icon(Icons.link_rounded, size: 13, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // 4-way click-to-branch directional buttons
           if (showHandles && !widget.isDragging) ...[
-            // UP (Parents)
             Align(
               alignment: Alignment.topCenter,
               child: Padding(
@@ -492,7 +746,6 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 ),
               ),
             ),
-            // DOWN (Children)
             Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
@@ -506,7 +759,6 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 ),
               ),
             ),
-            // LEFT (Spouse / Siblings)
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -520,7 +772,6 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 ),
               ),
             ),
-            // RIGHT (Linked Household)
             Align(
               alignment: Alignment.centerRight,
               child: Padding(
@@ -539,6 +790,22 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
       ),
     );
   }
+}
+
+Path buildConnectorPath(Offset p1, Offset p2, bool verticalAxis) {
+  final path = Path()..moveTo(p1.dx, p1.dy);
+  if (verticalAxis) {
+    final ctrl = math.max(36.0, (p2.dy - p1.dy).abs() * 0.48);
+    final c1y = p2.dy >= p1.dy ? p1.dy + ctrl : p1.dy - ctrl;
+    final c2y = p2.dy >= p1.dy ? p2.dy - ctrl : p2.dy + ctrl;
+    path.cubicTo(p1.dx, c1y, p2.dx, c2y, p2.dx, p2.dy);
+  } else {
+    final ctrl = math.max(36.0, (p2.dx - p1.dx).abs() * 0.48);
+    final c1x = p2.dx >= p1.dx ? p1.dx + ctrl : p1.dx - ctrl;
+    final c2x = p2.dx >= p1.dx ? p2.dx - ctrl : p2.dx + ctrl;
+    path.cubicTo(c1x, p1.dy, c2x, p2.dy, p2.dx, p2.dy);
+  }
+  return path;
 }
 
 class _BranchButton extends StatelessWidget {
@@ -595,15 +862,24 @@ class _CanvasPainter extends CustomPainter {
     required this.positions,
     required this.edges,
     required this.frames,
+    this.selectedEdge,
+    this.highlightedFrameId,
+    this.selectedHouseholdId,
+    this.linkingSourceId,
+    this.linkingCursor,
   });
 
   final Map<int, Offset> positions;
   final List<GraphEdge> edges;
   final List<HouseholdFrame> frames;
+  final GraphEdge? selectedEdge;
+  final int? highlightedFrameId;
+  final int? selectedHouseholdId;
+  final int? linkingSourceId;
+  final Offset? linkingCursor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Minimal draw.io dot grid
     final dotPaint = Paint()..color = const Color(0xFFCBD5E1).withAlpha(115);
     const double step = 28;
     for (double x = 0; x < size.width; x += step) {
@@ -612,50 +888,30 @@ class _CanvasPainter extends CustomPainter {
       }
     }
 
-    // 2. Dynamic household group frames (live-tracked to member card offsets)
+    // Household group frames with drop-target & selected highlights
     for (final frame in frames) {
+      final isHighlighted = frame.householdId == highlightedFrameId;
+      final isSelected = frame.householdId == selectedHouseholdId;
       final rrect = RRect.fromRectAndRadius(frame.rect, const Radius.circular(16));
-      canvas.drawRRect(rrect, Paint()..color = Colors.white.withAlpha(140));
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = isHighlighted ? const Color(0xFFCCFBF1).withAlpha(120) : Colors.white.withAlpha(140),
+      );
       final borderPath = Path()..addRRect(rrect);
       _drawDashedPath(
         canvas,
         borderPath,
         Paint()
-          ..color = const Color(0xFF94A3B8).withAlpha(150)
+          ..color = isHighlighted
+              ? const Color(0xFF0F766E)
+              : (isSelected ? const Color(0xFF0F4C5C) : const Color(0xFF94A3B8).withAlpha(155))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
+          ..strokeWidth = (isHighlighted || isSelected) ? 2.2 : 1.2,
         dash: 6,
         gap: 5,
       );
-
-      final labelPainter = TextPainter(
-        text: TextSpan(
-          children: [
-            TextSpan(
-              text: frame.serialNumber,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F4C5C),
-              ),
-            ),
-            if (frame.subtitle.isNotEmpty)
-              TextSpan(
-                text: '  ·  ${frame.subtitle}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-          ],
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: math.max(120, frame.rect.width - 24));
-      labelPainter.paint(canvas, Offset(frame.rect.left + 14, frame.rect.top + 12));
     }
 
-    // 3. Dynamic connectors anchored to live node rects
     final sorted = [...edges]
       ..sort((a, b) => (a.edgeType == EdgeType.crossHouseholdLink ? 1 : 0)
           .compareTo(b.edgeType == EdgeType.crossHouseholdLink ? 1 : 0));
@@ -669,20 +925,25 @@ class _CanvasPainter extends CustomPainter {
       final dstRect = Rect.fromLTWH(dstPos.dx, dstPos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
       final (start, end, verticalAxis) = computeDynamicPorts(srcRect, dstRect);
 
-      final color = edgeColor(edge.edgeType);
+      final isSelected = selectedEdge != null &&
+          selectedEdge!.sourceId == edge.sourceId &&
+          selectedEdge!.targetId == edge.targetId &&
+          selectedEdge!.edgeType == edge.edgeType;
+
+      final color = isSelected ? const Color(0xFFDC2626) : edgeColor(edge.edgeType);
       final paint = Paint()
-        ..color = edge.edgeType == EdgeType.crossHouseholdLink ? color.withAlpha(225) : color.withAlpha(190)
+        ..color = isSelected ? color : color.withAlpha(edge.edgeType == EdgeType.crossHouseholdLink ? 225 : 190)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = edge.edgeType == EdgeType.crossHouseholdLink ? 2.2 : 1.75;
+        ..strokeWidth = isSelected ? 3.0 : (edge.edgeType == EdgeType.crossHouseholdLink ? 2.2 : 1.75);
 
       if (edge.edgeType == EdgeType.spouseOf && !verticalAxis) {
-        final offset = const Offset(0, 2.5);
+        const offset = Offset(0, 2.5);
         canvas.drawLine(start - offset, end - offset, paint);
         canvas.drawLine(start + offset, end + offset, paint);
         continue;
       }
 
-      final path = _buildSmoothPath(start, end, verticalAxis);
+      final path = buildConnectorPath(start, end, verticalAxis);
       if (edge.edgeType == EdgeType.crossHouseholdLink) {
         _drawDashedPath(canvas, path, paint, dash: 7, gap: 5);
         _drawOrientedArrowHead(canvas, path, color.withAlpha(225));
@@ -693,22 +954,26 @@ class _CanvasPainter extends CustomPainter {
         _drawOrientedArrowHead(canvas, path, color.withAlpha(215));
       }
     }
-  }
 
-  Path _buildSmoothPath(Offset p1, Offset p2, bool verticalAxis) {
-    final path = Path()..moveTo(p1.dx, p1.dy);
-    if (verticalAxis) {
-      final ctrl = math.max(36.0, (p2.dy - p1.dy).abs() * 0.48);
-      final c1y = p2.dy >= p1.dy ? p1.dy + ctrl : p1.dy - ctrl;
-      final c2y = p2.dy >= p1.dy ? p2.dy - ctrl : p2.dy + ctrl;
-      path.cubicTo(p1.dx, c1y, p2.dx, c2y, p2.dx, p2.dy);
-    } else {
-      final ctrl = math.max(36.0, (p2.dx - p1.dx).abs() * 0.48);
-      final c1x = p2.dx >= p1.dx ? p1.dx + ctrl : p1.dx - ctrl;
-      final c2x = p2.dx >= p1.dx ? p2.dx - ctrl : p2.dx + ctrl;
-      path.cubicTo(c1x, p1.dy, c2x, p2.dy, p2.dx, p2.dy);
+    // Live temporary dashed line while dragging from a node's Link port
+    if (linkingSourceId != null && linkingCursor != null && positions.containsKey(linkingSourceId)) {
+      final srcPos = positions[linkingSourceId]!;
+      final start = Offset(srcPos.dx + TreeLayoutMetrics.nodeWidth, srcPos.dy);
+      final tempPath = Path()
+        ..moveTo(start.dx, start.dy)
+        ..lineTo(linkingCursor!.dx, linkingCursor!.dy);
+      _drawDashedPath(
+        canvas,
+        tempPath,
+        Paint()
+          ..color = const Color(0xFF0F766E)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4,
+        dash: 6,
+        gap: 4,
+      );
+      canvas.drawCircle(linkingCursor!, 5, Paint()..color = const Color(0xFF0F766E));
     }
-    return path;
   }
 
   void _drawDashedPath(Canvas canvas, Path source, Paint paint, {double dash = 6, double gap = 4}) {
@@ -753,25 +1018,25 @@ class _EmptyCanvasPrompt extends StatelessWidget {
   const _EmptyCanvasPrompt({
     required this.onTryNrc,
     required this.onTryHousehold,
+    required this.onTryAddPerson,
     required this.onTryAi,
   });
 
   final VoidCallback onTryNrc;
   final VoidCallback onTryHousehold;
+  final VoidCallback onTryAddPerson;
   final VoidCallback onTryAi;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxWidth: 440),
+      constraints: const BoxConstraints(maxWidth: 460),
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white.withAlpha(235),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 4)),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 4))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -779,10 +1044,7 @@ class _EmptyCanvasPrompt extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F9FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
+            decoration: BoxDecoration(color: const Color(0xFFF0F9FF), borderRadius: BorderRadius.circular(12)),
             child: const Icon(Icons.drag_indicator_rounded, color: Color(0xFF0F4C5C)),
           ),
           const SizedBox(height: 12),
@@ -792,7 +1054,7 @@ class _EmptyCanvasPrompt extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Drop a single citizen by NRC and expand relatives in any direction, load an entire Form 66/6 household, or ask AI.',
+            'Drop a citizen by NRC, load or create a household, drag link ports to connect relatives, or ask AI.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), height: 1.4),
           ),
@@ -811,6 +1073,11 @@ class _EmptyCanvasPrompt extends StatelessWidget {
                 onPressed: onTryHousehold,
                 icon: const Icon(Icons.home_outlined, size: 16),
                 label: const Text('Load HH-101', style: TextStyle(fontSize: 12)),
+              ),
+              OutlinedButton.icon(
+                onPressed: onTryAddPerson,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 15),
+                label: const Text('New Person', style: TextStyle(fontSize: 12)),
               ),
               TextButton.icon(
                 onPressed: onTryAi,
@@ -837,10 +1104,7 @@ class _SmallStatusTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: fg),
-      ),
+      child: Text(label, style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: fg)),
     );
   }
 }

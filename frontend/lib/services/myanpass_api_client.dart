@@ -157,6 +157,139 @@ class MyanPassApiClient {
     }
   }
 
+  Future<List<MemberLookupItem>> lookupCitizens(String query) async {
+    try {
+      final response = await _dio.get<List<dynamic>>(
+        '/api/v1/citizens/lookup',
+        queryParameters: {'q': query.trim()},
+      );
+      return (response.data ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(MemberLookupItem.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<HouseholdCreatedResponse> createHousehold(Map<String, dynamic> payload) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/households',
+        data: payload,
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty create-household response.');
+      return HouseholdCreatedResponse.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<HouseholdHeader> updateHousehold(int householdId, Map<String, dynamic> payload) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        '/api/v1/households/$householdId',
+        data: payload,
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty update-household response.');
+      return HouseholdHeader.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> createMember(Map<String, dynamic> payload) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/citizens',
+        data: payload,
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty create-citizen response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> updateMember(int memberId, Map<String, dynamic> payload) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId',
+        data: payload,
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty update-citizen response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> linkRelation({
+    required int sourceMemberId,
+    required int targetMemberId,
+    required RelationType relationType,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/citizens/link',
+        data: {
+          'sourceMemberId': sourceMemberId,
+          'targetMemberId': targetMemberId,
+          'relationType': relationType.wireValue,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty link-relation response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> unlinkRelation({
+    required int memberId,
+    required RelationType relationType,
+  }) async {
+    try {
+      final response = await _dio.delete<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId/link',
+        queryParameters: {'relationType': relationType.wireValue},
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty unlink-relation response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> moveHousehold({
+    required int memberId,
+    required int targetHouseholdId,
+    String? relationshipToHead,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId/move-household',
+        data: {
+          'memberId': memberId,
+          'targetHouseholdId': targetHouseholdId,
+          if (relationshipToHead != null && relationshipToHead.trim().isNotEmpty)
+            'relationshipToHead': relationshipToHead.trim(),
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty move-household response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
   ApiClientException _translateError(DioException error) {
     final responseData = error.response?.data;
     if (responseData is Map<String, dynamic>) {
