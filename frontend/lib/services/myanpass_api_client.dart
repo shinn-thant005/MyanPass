@@ -355,6 +355,164 @@ class MyanPassApiClient {
     }
   }
 
+  Future<PageResponse<HouseholdSummary>> searchHouseholds({
+    String query = '',
+    int page = 0,
+    int size = 20,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/households/search',
+        queryParameters: {
+          'q': query.trim(),
+          'page': page,
+          'size': size,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty household search response.');
+      return PageResponse.fromJson(data, HouseholdSummary.fromJson);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<PageResponse<HouseholdSummary>> listHouseholdRecords({
+    String? query,
+    String? region,
+    String? city,
+    String? township,
+    HouseholdRecordStatus? recordStatus,
+    String? createdFrom,
+    String? createdTo,
+    String? updatedFrom,
+    String? updatedTo,
+    int page = 0,
+    int size = 20,
+    String sortBy = 'serialNumber',
+    String sortDir = 'asc',
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/households/records',
+        queryParameters: {
+          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+          if (region != null && region.trim().isNotEmpty) 'region': region.trim(),
+          if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+          if (township != null && township.trim().isNotEmpty) 'township': township.trim(),
+          if (recordStatus != null) 'recordStatus': recordStatus.wireValue,
+          if (createdFrom != null && createdFrom.trim().isNotEmpty) 'createdFrom': createdFrom.trim(),
+          if (createdTo != null && createdTo.trim().isNotEmpty) 'createdTo': createdTo.trim(),
+          if (updatedFrom != null && updatedFrom.trim().isNotEmpty) 'updatedFrom': updatedFrom.trim(),
+          if (updatedTo != null && updatedTo.trim().isNotEmpty) 'updatedTo': updatedTo.trim(),
+          'page': page,
+          'size': size,
+          'sortBy': sortBy,
+          'sortDir': sortDir,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty household records response.');
+      return PageResponse.fromJson(data, HouseholdSummary.fromJson);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<PageResponse<MemberNode>> listCitizenRecords({
+    String? query,
+    String? householdSerial,
+    String? region,
+    String? city,
+    String? township,
+    MaritalStatusFilter? maritalStatus,
+    MembershipStatusFilter? membershipStatus,
+    RecordStatus? recordStatus,
+    bool? hasNrc,
+    String? sex,
+    String? occupation,
+    String? dobFrom,
+    String? dobTo,
+    int? minAge,
+    int? maxAge,
+    int page = 0,
+    int size = 20,
+    String sortBy = 'fullNameEn',
+    String sortDir = 'asc',
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/citizens/records',
+        queryParameters: {
+          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+          if (householdSerial != null && householdSerial.trim().isNotEmpty)
+            'householdSerial': householdSerial.trim(),
+          if (region != null && region.trim().isNotEmpty) 'region': region.trim(),
+          if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+          if (township != null && township.trim().isNotEmpty) 'township': township.trim(),
+          if (maritalStatus != null) 'maritalStatus': maritalStatus.wireValue,
+          if (membershipStatus != null) 'membershipStatus': membershipStatus.wireValue,
+          if (recordStatus != null) 'recordStatus': recordStatus.wireValue,
+          if (hasNrc != null) 'hasNrc': hasNrc,
+          if (sex != null && sex.trim().isNotEmpty) 'sex': sex.trim(),
+          if (occupation != null && occupation.trim().isNotEmpty) 'occupation': occupation.trim(),
+          if (dobFrom != null && dobFrom.trim().isNotEmpty) 'dobFrom': dobFrom.trim(),
+          if (dobTo != null && dobTo.trim().isNotEmpty) 'dobTo': dobTo.trim(),
+          if (minAge != null) 'minAge': minAge,
+          if (maxAge != null) 'maxAge': maxAge,
+          'page': page,
+          'size': size,
+          'sortBy': sortBy,
+          'sortDir': sortDir,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty citizen records response.');
+      return PageResponse.fromJson(data, MemberNode.fromJson);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<PageResponse<VerificationHistorySummary>> listVerificationHistory({
+    Severity? severity,
+    String? query,
+    String? fromDate,
+    String? toDate,
+    int page = 0,
+    int size = 20,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/verify/history',
+        queryParameters: {
+          if (severity != null) 'severity': severity.wireValue,
+          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+          if (fromDate != null && fromDate.trim().isNotEmpty) 'fromDate': fromDate.trim(),
+          if (toDate != null && toDate.trim().isNotEmpty) 'toDate': toDate.trim(),
+          'page': page,
+          'size': size,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty verification history response.');
+      return PageResponse.fromJson(data, VerificationHistorySummary.fromJson);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<VerificationHistoryDetail> getVerificationHistoryDetail(int id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/api/v1/verify/history/$id');
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty verification history detail response.');
+      return VerificationHistoryDetail.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
   ApiClientException _translateError(DioException error) {
     final responseData = error.response?.data;
     if (responseData is Map<String, dynamic>) {

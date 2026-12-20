@@ -2,8 +2,12 @@ package com.myanpass.repository;
 
 import com.myanpass.domain.HouseholdMember;
 import com.myanpass.dto.MemberLookupDto;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -12,7 +16,30 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface HouseholdMemberRepository extends JpaRepository<HouseholdMember, Long> {
+public interface HouseholdMemberRepository
+        extends JpaRepository<HouseholdMember, Long>, JpaSpecificationExecutor<HouseholdMember> {
+
+    /** Prevents N+1 lazy loading of Household when fetching paginated Records pages. */
+    @Override
+    @EntityGraph(attributePaths = "household")
+    Page<HouseholdMember> findAll(Specification<HouseholdMember> spec, Pageable pageable);
+
+    @Query("""
+            SELECT m.household.id, COUNT(m.id)
+            FROM HouseholdMember m
+            WHERE m.household.id IN :householdIds
+            GROUP BY m.household.id
+            """)
+    List<Object[]> countMembersByHouseholdIds(@Param("householdIds") Collection<Long> householdIds);
+
+    @Query("""
+            SELECT m.household.id, m.fullNameEn
+            FROM HouseholdMember m
+            WHERE m.household.id IN :householdIds
+              AND LOWER(m.relationshipToHead) = 'head'
+            ORDER BY m.srNo ASC
+            """)
+    List<Object[]> findHeadNamesByHouseholdIds(@Param("householdIds") Collection<Long> householdIds);
 
     @Query("SELECT m FROM HouseholdMember m LEFT JOIN FETCH m.household WHERE m.id = :id")
     Optional<HouseholdMember> findByIdWithHousehold(@Param("id") Long id);

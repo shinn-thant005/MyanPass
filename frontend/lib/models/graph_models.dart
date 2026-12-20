@@ -4,33 +4,70 @@ class HouseholdSummary {
   const HouseholdSummary({
     required this.id,
     required this.serialNumber,
+    this.headName,
     this.ward,
+    this.town,
     this.township,
     this.stateDivision,
     this.totalMaleReported,
     this.totalFemaleReported,
     required this.memberCount,
+    this.recordStatus = HouseholdRecordStatus.active,
+    this.createdAt,
+    this.updatedAt,
   });
 
   final int id;
   final String serialNumber;
+  final String? headName;
   final String? ward;
+  final String? town;
   final String? township;
   final String? stateDivision;
   final int? totalMaleReported;
   final int? totalFemaleReported;
   final int memberCount;
+  final HouseholdRecordStatus recordStatus;
+  final String? createdAt;
+  final String? updatedAt;
+
+  String get displayLabel {
+    final parts = <String>[
+      serialNumber,
+      if (headName != null && headName!.trim().isNotEmpty) headName!.trim(),
+    ];
+    if (parts.length == 1) {
+      final loc = (township != null && township!.trim().isNotEmpty)
+          ? township!.trim()
+          : (town != null && town!.trim().isNotEmpty ? town!.trim() : (stateDivision?.trim() ?? ''));
+      if (loc.isNotEmpty) parts.add(loc);
+    }
+    return parts.join(' · ');
+  }
+
+  String get locationSubtitle {
+    return [
+      if (township != null && township!.trim().isNotEmpty) township!.trim(),
+      if (town != null && town!.trim().isNotEmpty && town!.trim() != township?.trim()) town!.trim(),
+      if (stateDivision != null && stateDivision!.trim().isNotEmpty) stateDivision!.trim(),
+    ].join(' · ');
+  }
 
   factory HouseholdSummary.fromJson(Map<String, dynamic> json) {
     return HouseholdSummary(
       id: (json['id'] as num).toInt(),
       serialNumber: (json['serialNumber'] as String?) ?? 'HH-${json['id']}',
+      headName: json['headName'] as String?,
       ward: json['ward'] as String?,
+      town: json['town'] as String?,
       township: json['township'] as String?,
       stateDivision: json['stateDivision'] as String?,
       totalMaleReported: (json['totalMaleReported'] as num?)?.toInt(),
       totalFemaleReported: (json['totalFemaleReported'] as num?)?.toInt(),
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+      recordStatus: HouseholdRecordStatus.fromWire(json['recordStatus'] as String?),
+      createdAt: json['createdAt'] as String?,
+      updatedAt: json['updatedAt'] as String?,
     );
   }
 }
@@ -520,6 +557,7 @@ class CrossCheckResponse {
     required this.aiStatus,
     required this.checkedNodeCount,
     this.checkedAt,
+    this.historyId,
   });
 
   final String targetRef;
@@ -530,6 +568,7 @@ class CrossCheckResponse {
   final AiStatus aiStatus;
   final int checkedNodeCount;
   final String? checkedAt;
+  final int? historyId;
 
   factory CrossCheckResponse.fromJson(Map<String, dynamic> json) {
     return CrossCheckResponse(
@@ -544,6 +583,7 @@ class CrossCheckResponse {
       aiStatus: AiStatus.fromWire(json['aiStatus'] as String?),
       checkedNodeCount: (json['checkedNodeCount'] as num?)?.toInt() ?? 0,
       checkedAt: json['checkedAt'] as String?,
+      historyId: (json['historyId'] as num?)?.toInt(),
     );
   }
 }
@@ -738,6 +778,147 @@ class CitizenHistory {
       formerSpouses: (json['formerSpouses'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(FormerSpouseItem.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class PageResponse<T> {
+  const PageResponse({
+    required this.content,
+    required this.page,
+    required this.size,
+    required this.totalElements,
+    required this.totalPages,
+  });
+
+  final List<T> content;
+  final int page;
+  final int size;
+  final int totalElements;
+  final int totalPages;
+
+  bool get hasNextPage => page + 1 < totalPages;
+  bool get hasPrevPage => page > 0;
+
+  factory PageResponse.fromJson(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic>) itemParser,
+  ) {
+    return PageResponse<T>(
+      content: (json['content'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(itemParser)
+          .toList(),
+      page: (json['page'] as num?)?.toInt() ?? 0,
+      size: (json['size'] as num?)?.toInt() ?? 20,
+      totalElements: (json['totalElements'] as num?)?.toInt() ?? 0,
+      totalPages: (json['totalPages'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class VerificationHistorySummary {
+  const VerificationHistorySummary({
+    required this.id,
+    required this.targetRef,
+    this.householdSerial,
+    this.nrcMasked,
+    required this.subjectSummary,
+    required this.degree,
+    required this.viewMode,
+    required this.riskScore,
+    required this.severity,
+    required this.findingCount,
+    required this.checkedNodeCount,
+    required this.aiStatus,
+    required this.status,
+    this.summary,
+    this.createdAt,
+  });
+
+  final int id;
+  final String targetRef;
+  final String? householdSerial;
+  final String? nrcMasked;
+  final String subjectSummary;
+  final int degree;
+  final ViewMode viewMode;
+  final int riskScore;
+  final Severity severity;
+  final int findingCount;
+  final int checkedNodeCount;
+  final AiStatus aiStatus;
+  final VerificationStatus status;
+  final String? summary;
+  final String? createdAt;
+
+  factory VerificationHistorySummary.fromJson(Map<String, dynamic> json) {
+    return VerificationHistorySummary(
+      id: (json['id'] as num).toInt(),
+      targetRef: (json['targetRef'] as String?) ?? '',
+      householdSerial: json['householdSerial'] as String?,
+      nrcMasked: json['nrcMasked'] as String?,
+      subjectSummary: (json['subjectSummary'] as String?) ?? '',
+      degree: (json['degree'] as num?)?.toInt() ?? 2,
+      viewMode: ViewMode.fromWire(json['viewMode'] as String?),
+      riskScore: (json['riskScore'] as num?)?.toInt() ?? 0,
+      severity: Severity.fromWire(json['severity'] as String?),
+      findingCount: (json['findingCount'] as num?)?.toInt() ?? 0,
+      checkedNodeCount: (json['checkedNodeCount'] as num?)?.toInt() ?? 0,
+      aiStatus: AiStatus.fromWire(json['aiStatus'] as String?),
+      status: VerificationStatus.fromWire(json['status'] as String?),
+      summary: json['summary'] as String?,
+      createdAt: json['createdAt'] as String?,
+    );
+  }
+}
+
+class VerificationHistoryDetail extends VerificationHistorySummary {
+  const VerificationHistoryDetail({
+    required super.id,
+    required super.targetRef,
+    super.householdSerial,
+    super.nrcMasked,
+    required super.subjectSummary,
+    required super.degree,
+    required super.viewMode,
+    required super.riskScore,
+    required super.severity,
+    required super.findingCount,
+    required super.checkedNodeCount,
+    required super.aiStatus,
+    required super.status,
+    super.summary,
+    super.createdAt,
+    this.actor,
+    required this.findings,
+  });
+
+  final String? actor;
+  final List<CrossCheckFinding> findings;
+
+  factory VerificationHistoryDetail.fromJson(Map<String, dynamic> json) {
+    return VerificationHistoryDetail(
+      id: (json['id'] as num).toInt(),
+      targetRef: (json['targetRef'] as String?) ?? '',
+      householdSerial: json['householdSerial'] as String?,
+      nrcMasked: json['nrcMasked'] as String?,
+      subjectSummary: (json['subjectSummary'] as String?) ?? '',
+      degree: (json['degree'] as num?)?.toInt() ?? 2,
+      viewMode: ViewMode.fromWire(json['viewMode'] as String?),
+      riskScore: (json['riskScore'] as num?)?.toInt() ?? 0,
+      severity: Severity.fromWire(json['severity'] as String?),
+      findingCount: (json['findingCount'] as num?)?.toInt() ?? 0,
+      checkedNodeCount: (json['checkedNodeCount'] as num?)?.toInt() ?? 0,
+      aiStatus: AiStatus.fromWire(json['aiStatus'] as String?),
+      status: VerificationStatus.fromWire(json['status'] as String?),
+      summary: json['summary'] as String?,
+      createdAt: json['createdAt'] as String?,
+      actor: json['actor'] as String?,
+      findings: (json['findings'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(CrossCheckFinding.fromJson)
           .toList(),
     );
   }

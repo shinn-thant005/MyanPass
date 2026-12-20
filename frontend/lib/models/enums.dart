@@ -152,3 +152,73 @@ enum CanvasDisplayMode {
 
   final String label;
 }
+
+enum AppSection {
+  aiChat('AI Chat'),
+  records('Records'),
+  scanAdd('Scan & Add'),
+  linkageGraph('Linkage Graph'),
+  crossCheck('Cross-Check'),
+  history('History');
+
+  const AppSection(this.title);
+
+  final String title;
+}
+
+enum HouseholdRecordStatus {
+  active('ACTIVE', 'Active'),
+  movedOut('MOVED_OUT', 'Moved Out'),
+  archived('ARCHIVED', 'Archived');
+
+  const HouseholdRecordStatus(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  static HouseholdRecordStatus fromWire(String? value) {
+    return HouseholdRecordStatus.values.firstWhere(
+      (s) => s.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => HouseholdRecordStatus.active,
+    );
+  }
+}
+
+enum MaritalStatusFilter {
+  current('CURRENT', 'Married'),
+  divorced('DIVORCED', 'Divorced'),
+  widowed('WIDOWED', 'Widowed');
+
+  const MaritalStatusFilter(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+}
+
+enum MembershipStatusFilter {
+  current('CURRENT', 'Current Member'),
+  previous('PREVIOUS', 'Previous Member');
+
+  const MembershipStatusFilter(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+}
+
+enum VerificationStatus {
+  completed('COMPLETED', 'Completed'),
+  degraded('DEGRADED', 'Degraded'),
+  failed('FAILED', 'Failed');
+
+  const VerificationStatus(this.wireValue, this.label);
+
+  final String wireValue;
+  final String label;
+
+  static VerificationStatus fromWire(String? value) {
+    return VerificationStatus.values.firstWhere(
+      (s) => s.wireValue.toUpperCase() == (value ?? '').toUpperCase(),
+      orElse: () => VerificationStatus.completed,
+    );
+  }
+}

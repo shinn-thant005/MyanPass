@@ -6,6 +6,28 @@ import '../services/myanpass_api_client.dart';
 import '../widgets/genogram_layout.dart';
 import '../widgets/tree_layout.dart';
 
+class ChatEntry {
+  const ChatEntry({
+    required this.isUser,
+    required this.text,
+    required this.timestamp,
+    this.aiStatus,
+    this.nodeCount,
+    this.edgeCount,
+    this.viewMode,
+    this.isError = false,
+  });
+
+  final bool isUser;
+  final String text;
+  final DateTime timestamp;
+  final AiStatus? aiStatus;
+  final int? nodeCount;
+  final int? edgeCount;
+  final ViewMode? viewMode;
+  final bool isError;
+}
+
 class WorkstationController extends ChangeNotifier {
   WorkstationController(this._api);
 
@@ -26,9 +48,183 @@ class WorkstationController extends ChangeNotifier {
   ViewMode viewMode = ViewMode.standard;
   CanvasDisplayMode displayMode = CanvasDisplayMode.genogram;
   ThemeMode themeMode = ThemeMode.light;
+  AppSection activeSection = AppSection.aiChat;
+  final List<ChatEntry> chatEntries = [];
 
   bool isDrawerOpen = false;
   int activeDrawerTab = 0;
+  HouseholdSummary? selectedGraphHousehold;
+  int historyRefreshToken = 0;
+  int? requestedHistoryDetailId;
+
+  void setActiveSection(AppSection section) {
+    if (activeSection == section) return;
+    activeSection = section;
+    notifyListeners();
+  }
+
+  void openHistoryCase(int historyId) {
+    requestedHistoryDetailId = historyId;
+    activeSection = AppSection.history;
+    notifyListeners();
+  }
+
+  void consumeRequestedHistoryDetailId() {
+    requestedHistoryDetailId = null;
+  }
+
+  Future<PageResponse<HouseholdSummary>> searchHouseholdsPage({
+    String query = '',
+    int page = 0,
+    int size = 20,
+  }) {
+    return _api.searchHouseholds(query: query, page: page, size: size);
+  }
+
+  Future<PageResponse<HouseholdSummary>> fetchHouseholdRecords({
+    String? query,
+    String? region,
+    String? city,
+    String? township,
+    HouseholdRecordStatus? recordStatus,
+    String? createdFrom,
+    String? createdTo,
+    String? updatedFrom,
+    String? updatedTo,
+    int page = 0,
+    int size = 20,
+    String sortBy = 'serialNumber',
+    String sortDir = 'asc',
+  }) {
+    return _api.listHouseholdRecords(
+      query: query,
+      region: region,
+      city: city,
+      township: township,
+      recordStatus: recordStatus,
+      createdFrom: createdFrom,
+      createdTo: createdTo,
+      updatedFrom: updatedFrom,
+      updatedTo: updatedTo,
+      page: page,
+      size: size,
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+  }
+
+  Future<PageResponse<MemberNode>> fetchCitizenRecords({
+    String? query,
+    String? householdSerial,
+    String? region,
+    String? city,
+    String? township,
+    MaritalStatusFilter? maritalStatus,
+    MembershipStatusFilter? membershipStatus,
+    RecordStatus? recordStatus,
+    bool? hasNrc,
+    String? sex,
+    String? occupation,
+    String? dobFrom,
+    String? dobTo,
+    int? minAge,
+    int? maxAge,
+    int page = 0,
+    int size = 20,
+    String sortBy = 'fullNameEn',
+    String sortDir = 'asc',
+  }) {
+    return _api.listCitizenRecords(
+      query: query,
+      householdSerial: householdSerial,
+      region: region,
+      city: city,
+      township: township,
+      maritalStatus: maritalStatus,
+      membershipStatus: membershipStatus,
+      recordStatus: recordStatus,
+      hasNrc: hasNrc,
+      sex: sex,
+      occupation: occupation,
+      dobFrom: dobFrom,
+      dobTo: dobTo,
+      minAge: minAge,
+      maxAge: maxAge,
+      page: page,
+      size: size,
+      sortBy: sortBy,
+      sortDir: sortDir,
+    );
+  }
+
+  Future<PageResponse<VerificationHistorySummary>> fetchVerificationHistory({
+    Severity? severity,
+    String? query,
+    String? fromDate,
+    String? toDate,
+    int page = 0,
+    int size = 20,
+  }) {
+    return _api.listVerificationHistory(
+      severity: severity,
+      query: query,
+      fromDate: fromDate,
+      toDate: toDate,
+      page: page,
+      size: size,
+    );
+  }
+
+  Future<VerificationHistoryDetail> fetchVerificationHistoryDetail(int id) {
+    return _api.getVerificationHistoryDetail(id);
+  }
+
+  String? get activeSerial => _activeSerial;
+
+  /// Selects a household from the Linkage Graph sub-toolbar picker
+  /// using the existing structured search path.
+  Future<void> selectHouseholdForGraph(String serialNumber, {HouseholdSummary? summary}) async {
+    if (summary != null) {
+      selectedGraphHousehold = summary;
+    }
+    lookupType = LookupType.serialNumber;
+    await searchStructured(serialNumber);
+  }
+
+  void clearSelectedGraphHousehold() {
+    selectedGraphHousehold = null;
+    notifyListeners();
+  }
+
+  /// Centers the canvas on the currently selected node (or re-centers the graph).
+  void focusSelectedOrCenter() {
+    final target = selectedNode;
+    if (target != null && _nodePositions.containsKey(target.id)) {
+      selectNodeById(target.id, center: true);
+      return;
+    }
+    if (_nodesById.isNotEmpty) {
+      lastCenterTarget = _computeCentroid();
+      centerRequestId++;
+      infoMessage = 'Centered on active lineage graph.';
+      notifyListeners();
+    }
+  }
+
+  /// Returns a friendly display label for a household summary (e.g. `HH-102 · U Kyaw Zin`).
+  String householdOptionLabel(HouseholdSummary hh) {
+    for (final node in _nodesById.values) {
+      if (node.householdId == hh.id &&
+          node.relationshipToHead.toLowerCase() == 'head' &&
+          node.fullNameEn.trim().isNotEmpty) {
+        return '${hh.serialNumber} · ${node.fullNameEn}';
+      }
+    }
+    final loc = (hh.township != null && hh.township!.trim().isNotEmpty)
+        ? hh.township!.trim()
+        : (hh.stateDivision?.trim() ?? '');
+    return loc.isNotEmpty ? '${hh.serialNumber} · $loc' : hh.serialNumber;
+  }
 
   void toggleTheme() {
     themeMode = themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
@@ -399,6 +595,7 @@ class WorkstationController extends ChangeNotifier {
     crossCheckReport = null;
     selectedEdge = null;
     selectedHousehold = null;
+    chatEntries.add(ChatEntry(isUser: true, text: cleanPrompt, timestamp: DateTime.now()));
     notifyListeners();
 
     try {
@@ -415,8 +612,29 @@ class WorkstationController extends ChangeNotifier {
 
       _replaceCanvasWith(result.graph.nodes, result.graph.edges);
       isDrawerOpen = false;
+      chatEntries.add(
+        ChatEntry(
+          isUser: false,
+          text: result.explanation.isNotEmpty
+              ? result.explanation
+              : 'Loaded ${result.graph.nodes.length} citizen record(s).',
+          aiStatus: result.aiStatus,
+          nodeCount: result.graph.nodes.length,
+          edgeCount: result.graph.edges.length,
+          viewMode: result.viewMode,
+          timestamp: DateTime.now(),
+        ),
+      );
     } catch (e) {
       errorMessage = e.toString();
+      chatEntries.add(
+        ChatEntry(
+          isUser: false,
+          text: e.toString(),
+          isError: true,
+          timestamp: DateTime.now(),
+        ),
+      );
     } finally {
       isLoadingGraph = false;
       notifyListeners();
@@ -1180,14 +1398,26 @@ class WorkstationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> runCrossCheck() async {
-    final targetNrc = selectedNode?.nrcNumber ?? _activeNrc;
-    final targetUid = targetNrc == null ? (selectedNode?.uidNumber ?? _activeUid) : null;
+  Future<void> runCrossCheck({
+    bool openDrawer = true,
+    String? overrideSerialNumber,
+    String? overrideNrc,
+  }) async {
+    final hasOverride = (overrideNrc != null && overrideNrc.trim().isNotEmpty) ||
+        (overrideSerialNumber != null && overrideSerialNumber.trim().isNotEmpty);
+    final targetNrc = hasOverride ? overrideNrc?.trim() : (selectedNode?.nrcNumber ?? _activeNrc);
+    final targetUid = (hasOverride || targetNrc != null)
+        ? null
+        : (selectedNode?.uidNumber ?? _activeUid);
     final targetSerial = (targetNrc == null && targetUid == null)
-        ? (selectedNode?.serialNumber ?? selectedHousehold?.serialNumber ?? _activeSerial)
+        ? (hasOverride
+            ? overrideSerialNumber?.trim()
+            : (selectedNode?.serialNumber ?? selectedHousehold?.serialNumber ?? _activeSerial))
         : null;
 
-    if (targetNrc == null && targetUid == null && targetSerial == null) {
+    if ((targetNrc == null || targetNrc.isEmpty) &&
+        (targetUid == null || targetUid.isEmpty) &&
+        (targetSerial == null || targetSerial.isEmpty)) {
       errorMessage = 'Add or select a citizen / household first before running cross-check.';
       notifyListeners();
       return;
@@ -1195,20 +1425,23 @@ class WorkstationController extends ChangeNotifier {
 
     isRunningCrossCheck = true;
     errorMessage = null;
-    isDrawerOpen = true;
-    activeDrawerTab = 1;
+    if (openDrawer) {
+      isDrawerOpen = true;
+      activeDrawerTab = 1;
+    }
     notifyListeners();
 
     try {
       final report = await _api.runCrossCheck(
-        nrc: targetNrc,
-        uid: targetUid,
-        serialNumber: targetSerial,
+        nrc: (targetNrc != null && targetNrc.isNotEmpty) ? targetNrc : null,
+        uid: (targetUid != null && targetUid.isNotEmpty) ? targetUid : null,
+        serialNumber: (targetSerial != null && targetSerial.isNotEmpty) ? targetSerial : null,
         degree: 2,
         viewMode: viewMode,
       );
       crossCheckReport = report;
       aiStatus = report.aiStatus;
+      historyRefreshToken++;
     } catch (e) {
       errorMessage = e.toString();
     } finally {

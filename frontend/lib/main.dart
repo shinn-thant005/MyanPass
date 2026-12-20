@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'screens/workstation_screen.dart';
+import 'screens/app_shell_screen.dart';
 import 'services/myanpass_api_client.dart';
+import 'services/scan_service.dart';
 import 'state/workstation_controller.dart';
 import 'theme/myanpass_theme.dart';
 
@@ -51,12 +52,14 @@ class MyanPassApp extends StatelessWidget {
 
   ThemeData _buildDarkTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF38BDF8),
+      seedColor: const Color(0xFF7CB4F8),
       brightness: Brightness.dark,
       surface: MyanPassPalette.dark.surface,
     ).copyWith(
-      primary: const Color(0xFF0EA5E9),
-      onPrimary: const Color(0xFF082F49),
+      primary: const Color(0xFF7CB4F8),
+      onPrimary: const Color(0xFF0F172A),
+      secondary: const Color(0xFF2DD4BF),
+      onSecondary: const Color(0xFF0F172A),
       outlineVariant: MyanPassPalette.dark.border,
       surfaceContainerHigh: MyanPassPalette.dark.surface,
       surfaceContainerHighest: MyanPassPalette.dark.surfaceSubtle,
@@ -92,8 +95,16 @@ class MyanPassApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => WorkstationController(MyanPassApiClient())..initialize(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => WorkstationController(MyanPassApiClient())..initialize(),
+        ),
+        // TODO: Swap MockScanService for HttpScanService when local vision FastAPI is ready.
+        Provider<ScanService>(
+          create: (_) => const MockScanService(),
+        ),
+      ],
       child: Consumer<WorkstationController>(
         builder: (context, controller, _) => MaterialApp(
           title: 'MyanPass — Household Linkage & Family Tree Verification',
@@ -101,7 +112,7 @@ class MyanPassApp extends StatelessWidget {
           themeMode: controller.themeMode,
           theme: _buildLightTheme(),
           darkTheme: _buildDarkTheme(),
-          home: const WorkstationScreen(),
+          home: const AppShellScreen(),
         ),
       ),
     );
