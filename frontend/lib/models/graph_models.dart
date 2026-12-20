@@ -157,9 +157,14 @@ class MemberNode {
     this.uidNumber,
     this.currentCity,
     this.originCity,
-    required this.recordStatus,
+    this.recordStatus = RecordStatus.active,
     this.rawSourceJson,
     this.household,
+    this.dateOfDeath,
+    this.deathRemark,
+    this.isDeceased = false,
+    this.age,
+    this.ageDisplay,
   });
 
   final int id;
@@ -198,6 +203,35 @@ class MemberNode {
   final RecordStatus recordStatus;
   final String? rawSourceJson;
   final HouseholdHeader? household;
+  final String? dateOfDeath;
+  final String? deathRemark;
+  final bool isDeceased;
+  final int? age;
+  final String? ageDisplay;
+
+  bool get effectiveDeceased => isDeceased || recordStatus == RecordStatus.deceased;
+
+  String get compactAgeText {
+    if (ageDisplay != null && ageDisplay!.trim().isNotEmpty) return ageDisplay!.trim();
+    return effectiveDeceased ? 'Deceased' : 'Age —';
+  }
+
+  String get compactLifespanOrAge {
+    final birthYear = dateOfBirth != null && dateOfBirth!.length >= 4
+        ? dateOfBirth!.substring(0, 4)
+        : dobYear?.toString();
+    final deathYear = dateOfDeath != null && dateOfDeath!.length >= 4
+        ? dateOfDeath!.substring(0, 4)
+        : null;
+    if (effectiveDeceased) {
+      if (birthYear != null && deathYear != null) {
+        return age != null ? '$birthYear–$deathYear · Age $age' : '$birthYear–$deathYear';
+      }
+      if (birthYear != null) return 'Deceased · b. $birthYear';
+      return 'Deceased';
+    }
+    return compactAgeText;
+  }
 
   bool get isMinorWithoutNrc => (nrcNumber == null || nrcNumber!.isEmpty) && recordStatus == RecordStatus.active;
 
@@ -284,6 +318,12 @@ class MemberNode {
       household: json['household'] is Map<String, dynamic>
           ? HouseholdHeader.fromJson(json['household'] as Map<String, dynamic>)
           : null,
+      dateOfDeath: json['dateOfDeath'] as String?,
+      deathRemark: json['deathRemark'] as String?,
+      isDeceased: (json['isDeceased'] as bool?) ??
+          (RecordStatus.fromWire(json['recordStatus'] as String?) == RecordStatus.deceased),
+      age: (json['age'] as num?)?.toInt(),
+      ageDisplay: json['ageDisplay'] as String?,
     );
   }
 }
@@ -295,6 +335,9 @@ class GraphEdge {
     required this.edgeType,
     this.label,
     required this.crossHousehold,
+    this.status,
+    this.endDate,
+    this.reason,
   });
 
   final int sourceId;
@@ -302,6 +345,9 @@ class GraphEdge {
   final EdgeType edgeType;
   final String? label;
   final bool crossHousehold;
+  final String? status;
+  final String? endDate;
+  final String? reason;
 
   factory GraphEdge.fromJson(Map<String, dynamic> json) {
     return GraphEdge(
@@ -310,6 +356,9 @@ class GraphEdge {
       edgeType: EdgeType.fromWire(json['edgeType'] as String?),
       label: json['label'] as String?,
       crossHousehold: (json['crossHousehold'] as bool?) ?? false,
+      status: json['status'] as String?,
+      endDate: json['endDate'] as String?,
+      reason: json['reason'] as String?,
     );
   }
 }
@@ -591,6 +640,104 @@ class HouseholdCreatedResponse {
       members: (json['members'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(MemberNode.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class PreviousHouseholdItem {
+  const PreviousHouseholdItem({
+    required this.householdId,
+    this.serialNumber,
+    this.township,
+    this.stateDivision,
+    required this.relationshipToHead,
+    this.startDate,
+    this.endDate,
+    this.reason,
+  });
+
+  final int householdId;
+  final String? serialNumber;
+  final String? township;
+  final String? stateDivision;
+  final String relationshipToHead;
+  final String? startDate;
+  final String? endDate;
+  final String? reason;
+
+  factory PreviousHouseholdItem.fromJson(Map<String, dynamic> json) {
+    return PreviousHouseholdItem(
+      householdId: (json['householdId'] as num).toInt(),
+      serialNumber: json['serialNumber'] as String?,
+      township: json['township'] as String?,
+      stateDivision: json['stateDivision'] as String?,
+      relationshipToHead: (json['relationshipToHead'] as String?) ?? 'Member',
+      startDate: json['startDate'] as String?,
+      endDate: json['endDate'] as String?,
+      reason: json['reason'] as String?,
+    );
+  }
+}
+
+class FormerSpouseItem {
+  const FormerSpouseItem({
+    required this.memberId,
+    required this.fullNameEn,
+    this.fullNameMm,
+    this.nrcNumber,
+    required this.status,
+    this.startDate,
+    this.endDate,
+    this.note,
+  });
+
+  final int memberId;
+  final String fullNameEn;
+  final String? fullNameMm;
+  final String? nrcNumber;
+  final String status;
+  final String? startDate;
+  final String? endDate;
+  final String? note;
+
+  factory FormerSpouseItem.fromJson(Map<String, dynamic> json) {
+    return FormerSpouseItem(
+      memberId: (json['memberId'] as num).toInt(),
+      fullNameEn: (json['fullNameEn'] as String?) ?? 'Citizen',
+      fullNameMm: json['fullNameMm'] as String?,
+      nrcNumber: json['nrcNumber'] as String?,
+      status: (json['status'] as String?) ?? 'DIVORCED',
+      startDate: json['startDate'] as String?,
+      endDate: json['endDate'] as String?,
+      note: json['note'] as String?,
+    );
+  }
+}
+
+class CitizenHistory {
+  const CitizenHistory({
+    required this.memberId,
+    required this.previousHouseholds,
+    required this.formerSpouses,
+  });
+
+  final int memberId;
+  final List<PreviousHouseholdItem> previousHouseholds;
+  final List<FormerSpouseItem> formerSpouses;
+
+  bool get isEmpty => previousHouseholds.isEmpty && formerSpouses.isEmpty;
+
+  factory CitizenHistory.fromJson(Map<String, dynamic> json) {
+    return CitizenHistory(
+      memberId: (json['memberId'] as num).toInt(),
+      previousHouseholds: (json['previousHouseholds'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(PreviousHouseholdItem.fromJson)
+          .toList(),
+      formerSpouses: (json['formerSpouses'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(FormerSpouseItem.fromJson)
           .toList(),
     );
   }

@@ -103,6 +103,7 @@ public class MockRuleBasedAiClient implements AiClientPort {
         List<CrossCheckFindingDto> findings = new ArrayList<>();
         checkParentNameConsistency(nodes, byId, findings);
         checkParentChildAgeGaps(nodes, byId, findings);
+        checkDeceasedParentBirthDates(nodes, byId, findings);
         checkCrossHouseholdDuplicates(nodes, findings);
 
         findings.sort(Comparator.comparingInt((CrossCheckFindingDto f) -> severityRank(f.severity())).reversed()
@@ -260,6 +261,54 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 gapYears + " years gap",
                 "Inspect original Form 66/6 DOB boxes for OCR/transcription errors (e.g., 1978 vs 1998)."
         ));
+    }
+
+    private void checkDeceasedParentBirthDates(
+            List<MemberNodeDto> nodes,
+            Map<Long, MemberNodeDto> byId,
+            List<CrossCheckFindingDto> findings
+    ) {
+        for (MemberNodeDto child : nodes) {
+            if (child.dateOfBirth() == null) {
+                continue;
+            }
+            if (child.fatherId() != null) {
+                MemberNodeDto father = byId.get(child.fatherId());
+                if (father != null && father.dateOfDeath() != null
+                        && child.dateOfBirth().isAfter(father.dateOfDeath().plusMonths(12))) {
+                    findings.add(new CrossCheckFindingDto(
+                            "POSTHUMOUS_BIRTH_ANOMALY",
+                            Severity.HIGH,
+                            "Child born over 1 year after father's recorded death",
+                            child.fullNameEn() + " (DOB " + child.dateOfBirth() + ") was born more than 12 months after linked father "
+                                    + father.fullNameEn() + "'s date of death (" + father.dateOfDeath() + ").",
+                            List.of(father.id(), child.id()),
+                            "dateOfDeath",
+                            "Child DOB <= " + father.dateOfDeath().plusMonths(12),
+                            child.dateOfBirth().toString(),
+                            "Verify date of death or lineage link on physical Form 66/6."
+                    ));
+                }
+            }
+            if (child.motherId() != null) {
+                MemberNodeDto mother = byId.get(child.motherId());
+                if (mother != null && mother.dateOfDeath() != null
+                        && child.dateOfBirth().isAfter(mother.dateOfDeath())) {
+                    findings.add(new CrossCheckFindingDto(
+                            "POSTHUMOUS_BIRTH_ANOMALY",
+                            Severity.CRITICAL,
+                            "Child born after mother's recorded death",
+                            child.fullNameEn() + " (DOB " + child.dateOfBirth() + ") was born after linked mother "
+                                    + mother.fullNameEn() + "'s date of death (" + mother.dateOfDeath() + ").",
+                            List.of(mother.id(), child.id()),
+                            "dateOfDeath",
+                            "Child DOB <= " + mother.dateOfDeath(),
+                            child.dateOfBirth().toString(),
+                            "Inspect date of birth and date of death entries for transcription error."
+                    ));
+                }
+            }
+        }
     }
 
     private void checkCrossHouseholdDuplicates(

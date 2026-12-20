@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/workstation_screen.dart';
 import 'services/myanpass_api_client.dart';
 import 'state/workstation_controller.dart';
+import 'theme/myanpass_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,27 +23,86 @@ class MyanPassApp extends StatelessWidget {
     'sans-serif',
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    final baseScheme = ColorScheme.fromSeed(
+  ThemeData _buildLightTheme() {
+    final scheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFF0F4C5C),
       brightness: Brightness.light,
+      surface: Colors.white,
+    ).copyWith(
+      surfaceContainerHigh: Colors.white,
+      surfaceContainerHighest: const Color(0xFFF1F5F9),
     );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: MyanPassPalette.light.canvasBg,
+      dividerColor: MyanPassPalette.light.borderSubtle,
+      textTheme: ThemeData.light().textTheme.apply(
+            fontFamilyFallback: _myanmarFontFallback,
+          ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: MyanPassPalette.light.surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      extensions: const [MyanPassPalette.light],
+    );
+  }
 
+  ThemeData _buildDarkTheme() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF38BDF8),
+      brightness: Brightness.dark,
+      surface: MyanPassPalette.dark.surface,
+    ).copyWith(
+      primary: const Color(0xFF0EA5E9),
+      onPrimary: const Color(0xFF082F49),
+      outlineVariant: MyanPassPalette.dark.border,
+      surfaceContainerHigh: MyanPassPalette.dark.surface,
+      surfaceContainerHighest: MyanPassPalette.dark.surfaceSubtle,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: MyanPassPalette.dark.canvasBg,
+      canvasColor: MyanPassPalette.dark.surface,
+      cardColor: MyanPassPalette.dark.surface,
+      dividerColor: MyanPassPalette.dark.border,
+      textTheme: ThemeData.dark().textTheme.apply(
+            fontFamilyFallback: _myanmarFontFallback,
+            bodyColor: MyanPassPalette.dark.textPrimary,
+            displayColor: MyanPassPalette.dark.textPrimary,
+          ),
+      inputDecorationTheme: InputDecorationTheme(
+        fillColor: MyanPassPalette.dark.surfaceMuted,
+        labelStyle: TextStyle(color: MyanPassPalette.dark.textMuted),
+        hintStyle: TextStyle(color: MyanPassPalette.dark.textMuted),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: MyanPassPalette.dark.border),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: MyanPassPalette.dark.surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      extensions: const [MyanPassPalette.dark],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => WorkstationController(MyanPassApiClient())..initialize(),
-      child: MaterialApp(
-        title: 'MyanPass — Household Linkage & Family Tree Verification',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: baseScheme,
-          scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-          textTheme: ThemeData.light().textTheme.apply(
-                fontFamilyFallback: _myanmarFontFallback,
-              ),
+      child: Consumer<WorkstationController>(
+        builder: (context, controller, _) => MaterialApp(
+          title: 'MyanPass — Household Linkage & Family Tree Verification',
+          debugShowCheckedModeBanner: false,
+          themeMode: controller.themeMode,
+          theme: _buildLightTheme(),
+          darkTheme: _buildDarkTheme(),
+          home: const WorkstationScreen(),
         ),
-        home: const WorkstationScreen(),
       ),
     );
   }

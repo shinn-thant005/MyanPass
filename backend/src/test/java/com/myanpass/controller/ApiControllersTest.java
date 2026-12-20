@@ -67,7 +67,7 @@ class ApiControllersTest {
     @Test
     void getHouseholdTree_returnsGraphDto() throws Exception {
         GraphResponseDto graph = new GraphResponseDto("serial=HH-101", ViewMode.PROFESSION, 2, 4, List.of(), List.of());
-        when(graphService.getHouseholdTree(eq(null), eq(null), eq("HH-101"), eq(2), eq(ViewMode.PROFESSION), any(), eq(true)))
+        when(graphService.getHouseholdTree(eq(null), eq(null), eq("HH-101"), eq(2), eq(ViewMode.PROFESSION), eq(false), any(), eq(true)))
                 .thenReturn(graph);
 
         mockMvc.perform(get("/api/v1/households/tree")
@@ -111,7 +111,7 @@ class ApiControllersTest {
     @Test
     void getHouseholdTree_allowsDegreeZeroForSingleNodeOrHouseholdOnly() throws Exception {
         GraphResponseDto graph = new GraphResponseDto("nrc=12/TaMaNa(N)142856", ViewMode.STANDARD, 0, 1, List.of(), List.of());
-        when(graphService.getHouseholdTree(eq("12/TaMaNa(N)142856"), eq(null), eq(null), eq(0), eq(ViewMode.STANDARD), any(), eq(true)))
+        when(graphService.getHouseholdTree(eq("12/TaMaNa(N)142856"), eq(null), eq(null), eq(0), eq(ViewMode.STANDARD), eq(false), any(), eq(true)))
                 .thenReturn(graph);
 
         mockMvc.perform(get("/api/v1/households/tree")
@@ -126,7 +126,7 @@ class ApiControllersTest {
     @Test
     void getCitizenRelations_returnsDirectionalSubgraph() throws Exception {
         GraphResponseDto graph = new GraphResponseDto("citizen=6,dir=UP", ViewMode.STANDARD, 1, 2, List.of(), List.of());
-        when(graphService.getCitizenRelations(eq(6L), eq(RelationDirection.UP), eq(ViewMode.STANDARD), any()))
+        when(graphService.getCitizenRelations(eq(6L), eq(RelationDirection.UP), eq(ViewMode.STANDARD), eq(false), any()))
                 .thenReturn(graph);
 
         mockMvc.perform(get("/api/v1/citizens/6/relations")
@@ -135,6 +135,19 @@ class ApiControllersTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rootRef").value("citizen=6,dir=UP"))
                 .andExpect(jsonPath("$.householdCount").value(2));
+    }
+
+    @Test
+    void getCitizenRelations_passesIncludeHistoryFlag() throws Exception {
+        GraphResponseDto graph = new GraphResponseDto("citizen=1,dir=ALL", ViewMode.STANDARD, 1, 2, List.of(), List.of());
+        when(graphService.getCitizenRelations(eq(1L), eq(RelationDirection.ALL), eq(ViewMode.STANDARD), eq(true), any()))
+                .thenReturn(graph);
+
+        mockMvc.perform(get("/api/v1/citizens/1/relations")
+                        .param("direction", "ALL")
+                        .param("includeHistory", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rootRef").value("citizen=1,dir=ALL"));
     }
 
     @Test

@@ -117,6 +117,12 @@ public class HouseholdMember {
     @Column(name = "record_status", nullable = false, length = 20)
     private RecordStatus recordStatus = RecordStatus.ACTIVE;
 
+    @Column(name = "date_of_death")
+    private LocalDate dateOfDeath;
+
+    @Column(name = "death_remark", columnDefinition = "text")
+    private String deathRemark;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "raw_source_json", columnDefinition = "jsonb")
     private String rawSourceJson;
@@ -212,6 +218,35 @@ public class HouseholdMember {
         if (recordStatus != null) {
             this.recordStatus = recordStatus;
         }
+    }
+
+    public void updateVitalStatus(boolean isDeceased, LocalDate dateOfDeath, String deathRemark, boolean clearDateOfDeath) {
+        if (isDeceased) {
+            this.recordStatus = RecordStatus.DECEASED;
+            this.dateOfDeath = dateOfDeath;
+            this.deathRemark = deathRemark;
+        } else {
+            this.recordStatus = RecordStatus.ACTIVE;
+            if (clearDateOfDeath) {
+                this.dateOfDeath = null;
+            }
+            if (deathRemark != null) {
+                this.deathRemark = deathRemark;
+            }
+        }
+    }
+
+    public void setDeathInfo(LocalDate dateOfDeath, String deathRemark) {
+        this.dateOfDeath = dateOfDeath;
+        this.deathRemark = deathRemark;
+    }
+
+    public LocalDate getDateOfDeath() {
+        return dateOfDeath;
+    }
+
+    public String getDeathRemark() {
+        return deathRemark;
     }
 
     public void setFatherId(Long fatherId) {

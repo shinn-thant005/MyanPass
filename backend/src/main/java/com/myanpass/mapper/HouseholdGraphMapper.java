@@ -2,10 +2,13 @@ package com.myanpass.mapper;
 
 import com.myanpass.domain.Household;
 import com.myanpass.domain.HouseholdMember;
+import com.myanpass.domain.RecordStatus;
 import com.myanpass.domain.ViewMode;
 import com.myanpass.dto.HouseholdHeaderDto;
 import com.myanpass.dto.MemberNodeDto;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
 
 @Component
 public class HouseholdGraphMapper {
@@ -39,6 +42,13 @@ public class HouseholdGraphMapper {
         String primaryLabel = projectPrimaryLabel(member, viewMode);
         String secondaryLabel = projectSecondaryLabel(member, viewMode);
         Household hh = member.getHousehold();
+        MemberAgeCalculator.AgeInfo ageInfo = MemberAgeCalculator.compute(
+                member.getDateOfBirth(),
+                member.getDobYear(),
+                member.getRecordStatus(),
+                member.getDateOfDeath(),
+                LocalDate.now()
+        );
         return new MemberNodeDto(
                 member.getId(),
                 hh == null ? null : hh.getId(),
@@ -75,7 +85,12 @@ public class HouseholdGraphMapper {
                 member.getOriginCity(),
                 member.getRecordStatus(),
                 member.getRawSourceJson(),
-                hh == null ? null : toHeaderDto(hh)
+                hh == null ? null : toHeaderDto(hh),
+                member.getDateOfDeath(),
+                member.getDeathRemark(),
+                member.getRecordStatus() == RecordStatus.DECEASED,
+                ageInfo.age(),
+                ageInfo.display()
         );
     }
 

@@ -70,11 +70,13 @@ class MyanPassApiClient {
     String? serialNumber,
     int degree = 0,
     ViewMode viewMode = ViewMode.standard,
+    bool includeHistory = false,
   }) async {
     try {
       final queryParams = <String, dynamic>{
         'degree': degree,
         'viewMode': viewMode.wireValue,
+        'includeHistory': includeHistory,
         if (nrc != null && nrc.trim().isNotEmpty) 'nrc': nrc.trim(),
         if (uid != null && uid.trim().isNotEmpty) 'uid': uid.trim(),
         if (serialNumber != null && serialNumber.trim().isNotEmpty)
@@ -97,6 +99,7 @@ class MyanPassApiClient {
     required int citizenId,
     required RelationDirection direction,
     ViewMode viewMode = ViewMode.standard,
+    bool includeHistory = false,
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
@@ -104,6 +107,7 @@ class MyanPassApiClient {
         queryParameters: {
           'direction': direction.wireValue,
           'viewMode': viewMode.wireValue,
+          'includeHistory': includeHistory,
         },
       );
       final data = response.data;
@@ -271,6 +275,7 @@ class MyanPassApiClient {
     required int memberId,
     required int targetHouseholdId,
     String? relationshipToHead,
+    String? reason,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -280,10 +285,70 @@ class MyanPassApiClient {
           'targetHouseholdId': targetHouseholdId,
           if (relationshipToHead != null && relationshipToHead.trim().isNotEmpty)
             'relationshipToHead': relationshipToHead.trim(),
+          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
         },
       );
       final data = response.data;
       if (data == null) throw ApiClientException('Empty move-household response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> divorceCitizen({
+    required int memberId,
+    String? endDate,
+    String? reason,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId/divorce',
+        data: {
+          if (endDate != null && endDate.trim().isNotEmpty) 'endDate': endDate.trim(),
+          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty divorce response.');
+      return MemberNode.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<CitizenHistory> getCitizenHistory(int memberId) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId/history',
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty history response.');
+      return CitizenHistory.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
+  Future<MemberNode> updateVitalStatus({
+    required int memberId,
+    required bool isDeceased,
+    String? dateOfDeath,
+    String? deathRemark,
+    bool clearDateOfDeath = false,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/api/v1/citizens/$memberId/vital-status',
+        data: {
+          'isDeceased': isDeceased,
+          if (dateOfDeath != null && dateOfDeath.trim().isNotEmpty) 'dateOfDeath': dateOfDeath.trim(),
+          if (deathRemark != null && deathRemark.trim().isNotEmpty) 'deathRemark': deathRemark.trim(),
+          'clearDateOfDeath': clearDateOfDeath,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw ApiClientException('Empty vital-status response.');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);

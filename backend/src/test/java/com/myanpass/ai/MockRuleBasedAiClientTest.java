@@ -95,6 +95,27 @@ class MockRuleBasedAiClientTest {
         );
     }
 
+    @Test
+    void crossCheck_flagsChildBornLongAfterDeceasedFather() {
+        HouseholdHeaderDto hh = header(1L, "HH-101");
+        MemberNodeDto deadFather = new MemberNodeDto(
+                1L, 1L, "HH-101", 1, 0, "U Ba", "U Ba", null, "U Ba", null,
+                (short) 1, (short) 1, (short) 1960, LocalDate.of(1960, 1, 1), "M",
+                null, null, null, null, null, "Head", "Farmer",
+                null, null, null, null, "Bamar", "Myanmar", "Buddhism", null,
+                null, "Yangon", "Yangon", RecordStatus.DECEASED, null, hh,
+                LocalDate.of(2010, 1, 1), "Natural causes", true, 50, "Age 50 (1960–2010)"
+        );
+        MemberNodeDto child = node(2L, hh, "Maung Min", LocalDate.of(2013, 5, 10), "M",
+                "U Ba", 1L, null, null, RecordStatus.ACTIVE);
+
+        GraphResponseDto graph = new GraphResponseDto(
+                "serial=HH-101", ViewMode.STANDARD, 1, 1, List.of(deadFather, child), List.of()
+        );
+        CrossCheckResponseDto report = client.crossCheck(graph);
+        assertThat(report.findings()).extracting("code").contains("POSTHUMOUS_BIRTH_ANOMALY");
+    }
+
     private HouseholdHeaderDto header(long id, String serial) {
         return new HouseholdHeaderDto(id, serial, "TKS", "LWK", LocalDate.of(2021, 1, 1),
                 "1", "1", "1", null, "Street", "Ward", null, null, "Yangon",

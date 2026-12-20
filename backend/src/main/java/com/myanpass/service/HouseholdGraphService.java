@@ -3,6 +3,8 @@ package com.myanpass.service;
 import com.myanpass.domain.EdgeType;
 import com.myanpass.domain.Household;
 import com.myanpass.domain.HouseholdMember;
+import com.myanpass.domain.HouseholdMembershipHistory;
+import com.myanpass.domain.MaritalRelationshipHistory;
 import com.myanpass.domain.RelationDirection;
 import com.myanpass.domain.ViewMode;
 import com.myanpass.dto.GraphEdgeDto;
@@ -14,7 +16,9 @@ import com.myanpass.exception.ResourceNotFoundException;
 import com.myanpass.mapper.HouseholdGraphMapper;
 import com.myanpass.repository.HouseholdGraphQueryRepository;
 import com.myanpass.repository.HouseholdMemberRepository;
+import com.myanpass.repository.HouseholdMembershipHistoryRepository;
 import com.myanpass.repository.HouseholdRepository;
+import com.myanpass.repository.MaritalRelationshipHistoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +38,8 @@ public class HouseholdGraphService {
     private final HouseholdRepository householdRepository;
     private final HouseholdMemberRepository memberRepository;
     private final HouseholdGraphQueryRepository graphQueryRepository;
+    private final HouseholdMembershipHistoryRepository membershipHistoryRepository;
+    private final MaritalRelationshipHistoryRepository maritalHistoryRepository;
     private final HouseholdGraphMapper mapper;
     private final AuditService auditService;
 
@@ -41,12 +47,16 @@ public class HouseholdGraphService {
             HouseholdRepository householdRepository,
             HouseholdMemberRepository memberRepository,
             HouseholdGraphQueryRepository graphQueryRepository,
+            HouseholdMembershipHistoryRepository membershipHistoryRepository,
+            MaritalRelationshipHistoryRepository maritalHistoryRepository,
             HouseholdGraphMapper mapper,
             AuditService auditService
     ) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
         this.graphQueryRepository = graphQueryRepository;
+        this.membershipHistoryRepository = membershipHistoryRepository;
+        this.maritalHistoryRepository = maritalHistoryRepository;
         this.mapper = mapper;
         this.auditService = auditService;
     }
@@ -63,6 +73,20 @@ public class HouseholdGraphService {
             String serialNumber,
             int degree,
             ViewMode viewMode,
+            String actor,
+            boolean writeAudit
+    ) {
+        return getHouseholdTree(nrc, uid, serialNumber, degree, viewMode, false, actor, writeAudit);
+    }
+
+    @Transactional
+    public GraphResponseDto getHouseholdTree(
+            String nrc,
+            String uid,
+            String serialNumber,
+            int degree,
+            ViewMode viewMode,
+            boolean includeHistory,
             String actor,
             boolean writeAudit
     ) {
@@ -121,15 +145,29 @@ public class HouseholdGraphService {
         }
 
         List<GraphEdgeDto> edges = buildEdges(members, memberById);
+        if (includeHistory) {
+            appendHistory(members, memberById, nodes, edges, householdIds, effectiveMode);
+        }
 
         if (writeAudit) {
             // Log masked/non-PII reference where possible
             String auditRef = redactTargetRef(cleanNrc, cleanUid, cleanSerial)
-                    + ",degree=" + degree + ",view=" + effectiveMode.name();
+                    + ",degree=" + degree + ",view=" + effectiveMode.name()
+                    + (includeHistory ? ",history=true" : "");
             auditService.record(actor, "GRAPH_TREE_QUERY", auditRef);
         }
 
         return new GraphResponseDto(rootRef, effectiveMode, degree, householdIds.size(), nodes, edges);
+    }
+
+    @Transactional
+    public GraphResponseDto getCitizenRelations(
+            Long citizenId,
+            RelationDirection direction,
+            ViewMode viewMode,
+            String actor
+    ) {
+        return getCitizenRelations(citizenId, direction, viewMode, false, actor);
     }
 
     /**
@@ -145,6 +183,7 @@ public class HouseholdGraphService {
             Long citizenId,
             RelationDirection direction,
             ViewMode viewMode,
+            boolean includeHistory,
             String actor
     ) {
         RelationDirection effectiveDir = direction == null ? RelationDirection.ALL : direction;
@@ -232,11 +271,99 @@ public class HouseholdGraphService {
         }
 
         List<GraphEdgeDto> edges = buildEdges(members, collected);
+        if (includeHistory) {
+            appendHistory(members, collected, nodes, edges, householdIds, effectiveMode);
+        }
         String rootRef = "citizen=" + anchor.getId() + ",dir=" + effectiveDir.name();
         auditService.record(actor, "CITIZEN_RELATIONS_QUERY",
-                "citizenId=" + anchor.getId() + ",dir=" + effectiveDir.name() + ",view=" + effectiveMode.name());
+                "citizenId=" + anchor.getId() + ",dir=" + effectiveDir.name()
+                        + ",view=" + effectiveMode.name() + (includeHistory ? ",history=true" : ""));
 
         return new GraphResponseDto(rootRef, effectiveMode, 1, householdIds.size(), nodes, edges);
+    }
+
+    private void appendHistory(
+            List<HouseholdMember> members,
+            Map<Long, HouseholdMember> memberById,
+            List<MemberNodeDto> nodes,
+            List<GraphEdgeDto> edges,
+            Set<Long> householdIds,
+            ViewMode viewMode
+    ) {
+        if (members.isEmpty()) {
+            return;
+        }
+        Set<Long> memberIds = memberById.keySet();
+        Set<String> emittedKeys = new HashSet<>();
+        for (GraphEdgeDto e : edges) {
+            emittedKeys.add(e.sourceId() + "->" + e.targetId() + ":" + e.edgeType().name());
+        }
+
+        // 1. Former spouse relationships (pull ex-spouse node into result if not yet present).
+        List<MaritalRelationshipHistory> formerMarriages = maritalHistoryRepository.findFormerByMemberIds(memberIds);
+        Set<Long> missingSpouseIds = new LinkedHashSet<>();
+        for (MaritalRelationshipHistory rel : formerMarriages) {
+            if (!memberById.containsKey(rel.getMemberAId())) {
+                missingSpouseIds.add(rel.getMemberAId());
+            }
+            if (!memberById.containsKey(rel.getMemberBId())) {
+                missingSpouseIds.add(rel.getMemberBId());
+            }
+        }
+        if (!missingSpouseIds.isEmpty()) {
+            for (HouseholdMember ex : memberRepository.findAllByIdInWithHousehold(missingSpouseIds)) {
+                memberById.put(ex.getId(), ex);
+                if (ex.getHousehold() != null) {
+                    householdIds.add(ex.getHousehold().getId());
+                }
+                nodes.add(mapper.toNodeDto(ex, 1, viewMode));
+            }
+        }
+        for (MaritalRelationshipHistory rel : formerMarriages) {
+            HouseholdMember a = memberById.get(rel.getMemberAId());
+            HouseholdMember b = memberById.get(rel.getMemberBId());
+            if (a == null || b == null) {
+                continue;
+            }
+            Long hhA = a.getHousehold() == null ? null : a.getHousehold().getId();
+            Long hhB = b.getHousehold() == null ? null : b.getHousehold().getId();
+            boolean cross = !Objects.equals(hhA, hhB);
+            String label = rel.getStatus().name().equals("WIDOWED") ? "Widowed" : "Divorced";
+            String key = rel.getMemberAId() + "->" + rel.getMemberBId() + ":" + EdgeType.FORMER_SPOUSE_OF.name();
+            if (emittedKeys.add(key)) {
+                edges.add(new GraphEdgeDto(
+                        rel.getMemberAId(),
+                        rel.getMemberBId(),
+                        EdgeType.FORMER_SPOUSE_OF,
+                        label,
+                        cross,
+                        rel.getStatus().name(),
+                        rel.getEndDate(),
+                        rel.getNote()
+                ));
+            }
+        }
+
+        // 2. Previous household links (targetId holds the former householdId).
+        List<HouseholdMembershipHistory> prevHouseholds = membershipHistoryRepository.findPreviousByMemberIds(memberIds);
+        for (HouseholdMembershipHistory prev : prevHouseholds) {
+            Long hhId = prev.getHousehold().getId();
+            String key = prev.getMemberId() + "->" + hhId + ":" + EdgeType.PREVIOUS_HOUSEHOLD_LINK.name();
+            if (emittedKeys.add(key)) {
+                String serial = prev.getHousehold().getSerialNumber();
+                String label = serial == null ? "Prev. HH" : "Prev. " + serial;
+                edges.add(new GraphEdgeDto(
+                        prev.getMemberId(),
+                        hhId,
+                        EdgeType.PREVIOUS_HOUSEHOLD_LINK,
+                        label,
+                        true,
+                        prev.getStatus().name(),
+                        prev.getEndDate(),
+                        prev.getReason()
+                ));
+            }
+        }
     }
 
     private List<GraphEdgeDto> buildEdges(List<HouseholdMember> members, Map<Long, HouseholdMember> memberById) {

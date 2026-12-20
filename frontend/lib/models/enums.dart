@@ -72,12 +72,17 @@ enum EdgeType {
   motherOf('MOTHER_OF', 'Mother'),
   spouseOf('SPOUSE_OF', 'Spouse'),
   sameHousehold('SAME_HOUSEHOLD', 'Same HH'),
-  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'Cross-HH');
+  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'Cross-HH'),
+  formerSpouseOf('FORMER_SPOUSE_OF', 'Divorced'),
+  previousHouseholdLink('PREVIOUS_HOUSEHOLD_LINK', 'Prev. HH');
 
   const EdgeType(this.wireValue, this.label);
 
   final String wireValue;
   final String label;
+
+  bool get isHistorical =>
+      this == EdgeType.formerSpouseOf || this == EdgeType.previousHouseholdLink;
 
   static EdgeType fromWire(String? value) {
     return EdgeType.values.firstWhere(
@@ -136,5 +141,14 @@ enum RelationType {
   const RelationType(this.wireValue, this.label);
 
   final String wireValue;
+  final String label;
+}
+
+enum CanvasDisplayMode {
+  genogram('Genogram'),
+  cards('Cards');
+
+  const CanvasDisplayMode(this.label);
+
   final String label;
 }

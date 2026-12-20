@@ -232,6 +232,8 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
   required bool showSingleNodeFrames,
   Map<int, HouseholdHeader> emptyHouseholds = const {},
   Map<int, Offset> emptyHouseholdPositions = const {},
+  double nodeWidth = TreeLayoutMetrics.nodeWidth,
+  double nodeHeight = TreeLayoutMetrics.nodeHeight,
 }) {
   final byHh = <int, List<MemberNode>>{};
   for (final n in nodes) {
@@ -259,8 +261,8 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
       final p = positions[m.id]!;
       minX = math.min(minX, p.dx);
       minY = math.min(minY, p.dy);
-      maxX = math.max(maxX, p.dx + TreeLayoutMetrics.nodeWidth);
-      maxY = math.max(maxY, p.dy + TreeLayoutMetrics.nodeHeight);
+      maxX = math.max(maxX, p.dx + nodeWidth);
+      maxY = math.max(maxY, p.dy + nodeHeight);
     }
 
     final sample = members.first;
@@ -306,8 +308,8 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
         rect: Rect.fromLTWH(
           origin.dx,
           origin.dy,
-          TreeLayoutMetrics.nodeWidth + padLeft + padRight,
-          TreeLayoutMetrics.nodeHeight + padTop + padBottom,
+          nodeWidth + padLeft + padRight,
+          nodeHeight + padTop + padBottom,
         ),
       ),
     );
@@ -348,6 +350,10 @@ Color edgeColor(EdgeType type) {
       return const Color(0xFF94A3B8);
     case EdgeType.crossHouseholdLink:
       return const Color(0xFFD97706);
+    case EdgeType.formerSpouseOf:
+      return const Color(0xFF92400E).withAlpha(165);
+    case EdgeType.previousHouseholdLink:
+      return const Color(0xFF64748B).withAlpha(165);
   }
 }
 

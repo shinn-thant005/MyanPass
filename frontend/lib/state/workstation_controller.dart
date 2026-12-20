@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../services/myanpass_api_client.dart';
+import '../widgets/genogram_layout.dart';
 import '../widgets/tree_layout.dart';
 
 class WorkstationController extends ChangeNotifier {
@@ -23,9 +24,21 @@ class WorkstationController extends ChangeNotifier {
   LookupType lookupType = LookupType.nrc;
   AiStatus aiStatus = AiStatus.localRuleEngine;
   ViewMode viewMode = ViewMode.standard;
+  CanvasDisplayMode displayMode = CanvasDisplayMode.genogram;
+  ThemeMode themeMode = ThemeMode.light;
 
   bool isDrawerOpen = false;
   int activeDrawerTab = 0;
+
+  void toggleTheme() {
+    themeMode = themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    notifyListeners();
+  }
+
+  double get currentNodeWidth =>
+      displayMode == CanvasDisplayMode.genogram ? GenogramMetrics.boxWidth : TreeLayoutMetrics.nodeWidth;
+  double get currentNodeHeight =>
+      displayMode == CanvasDisplayMode.genogram ? GenogramMetrics.boxHeight : TreeLayoutMetrics.nodeHeight;
 
   // Draw.io canvas state (single source of truth)
   final Map<int, MemberNode> _nodesById = {};
@@ -43,11 +56,20 @@ class WorkstationController extends ChangeNotifier {
   GraphEdge? selectedEdge;
   int? draggingNodeId;
 
-  // Temporary live visual-link drag state
-  int? linkingSourceNodeId;
-  Offset? linkingCursorPos;
+  // Collapsed parent branches (subtle '−' toggle when many relatives are open)
+  final Set<int> _collapsedParentIds = {};
+
+  // Temporary live visual-link drag state (isolated for zero-stick rubber-band preview)
+  int? activeLinkSourceId;
+  Offset? activeLinkCursorPosition;
   int? linkingHoveredTargetNodeId;
   int? hoveredHouseholdFrameId;
+
+  // Relationship & household history state (default OFF to keep canvas uncluttered)
+  bool showHistory = false;
+  bool isLoadingHistory = false;
+  CitizenHistory? selectedNodeHistory;
+  final List<GraphEdge> _historicalEdges = [];
 
   int centerRequestId = 0;
   Offset lastCenterTarget = const Offset(
@@ -67,20 +89,141 @@ class WorkstationController extends ChangeNotifier {
 
   String get apiBaseUrl => _api.baseUrl;
   List<MemberNode> get nodes => _nodesById.values.toList(growable: false);
+  List<MemberNode> get visibleNodes {
+    final hidden = _computeHiddenDescendantIds();
+    return _nodesById.values.where((n) => !hidden.contains(n.id)).toList(growable: false);
+  }
   Map<int, Offset> get nodePositions => Map.unmodifiable(_nodePositions);
-  List<GraphEdge> get edges => List.unmodifiable(_edges);
+  List<GraphEdge> get edges {
+    final hidden = _computeHiddenDescendantIds();
+    final source = showHistory ? [..._edges, ..._historicalEdges] : _edges;
+    return source
+        .where((e) => !hidden.contains(e.sourceId) &&
+            (e.edgeType == EdgeType.previousHouseholdLink
+                ? displayMode == CanvasDisplayMode.cards
+                : !hidden.contains(e.targetId)))
+        .toList(growable: false);
+  }
   Map<int, HouseholdHeader> get emptyHouseholds => Map.unmodifiable(_emptyHouseholds);
   Map<int, Offset> get emptyHouseholdPositions => Map.unmodifiable(_emptyHouseholdPositions);
   bool get hasNodes => _nodesById.isNotEmpty || _emptyHouseholds.isNotEmpty;
   bool get alwaysShowSingleHouseholdFrame => _alwaysShowSingleHouseholdFrame;
 
   List<HouseholdFrame> get activeFrames => computeDynamicHouseholdFrames(
-        nodes,
+        visibleNodes,
         _nodePositions,
         showSingleNodeFrames: _alwaysShowSingleHouseholdFrame,
         emptyHouseholds: _emptyHouseholds,
         emptyHouseholdPositions: _emptyHouseholdPositions,
+        nodeWidth: currentNodeWidth,
+        nodeHeight: currentNodeHeight,
       );
+
+  bool isBranchCollapsed(int nodeId) => _collapsedParentIds.contains(nodeId);
+
+  bool hasChildrenOnCanvas(int nodeId) =>
+      _nodesById.values.any((m) => m.fatherId == nodeId || m.motherId == nodeId);
+
+  int hiddenDescendantCount(int nodeId) {
+    if (!_collapsedParentIds.contains(nodeId)) return 0;
+    return _descendantsOf(nodeId).length;
+  }
+
+  void toggleCollapseBranch(int nodeId) {
+    if (_collapsedParentIds.contains(nodeId)) {
+      _collapsedParentIds.remove(nodeId);
+    } else if (hasChildrenOnCanvas(nodeId)) {
+      _collapsedParentIds.add(nodeId);
+    }
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    if (selectedNode == null && selectedHousehold == null && selectedEdge == null && !isDrawerOpen) {
+      return;
+    }
+    selectedNode = null;
+    selectedNodeHistory = null;
+    selectedHousehold = null;
+    selectedEdge = null;
+    isDrawerOpen = false;
+    notifyListeners();
+  }
+
+  /// Strictly click-driven focus set: selected person + direct edges + 1-hop relatives.
+  /// Returns null when no person is selected so every node/edge renders at full opacity.
+  Set<int>? get activeFocusRelatedIds {
+    final focusId = selectedNode?.id;
+    if (focusId == null || !_nodesById.containsKey(focusId)) return null;
+    final focus = _nodesById[focusId]!;
+    final related = <int>{focusId};
+    if (focus.fatherId != null) related.add(focus.fatherId!);
+    if (focus.motherId != null) related.add(focus.motherId!);
+    if (focus.spouseId != null) related.add(focus.spouseId!);
+
+    for (final m in _nodesById.values) {
+      if (m.fatherId == focusId || m.motherId == focusId) related.add(m.id);
+      if (m.spouseId == focusId) related.add(m.id);
+      final sharesFather = focus.fatherId != null && m.fatherId == focus.fatherId;
+      final sharesMother = focus.motherId != null && m.motherId == focus.motherId;
+      if (sharesFather || sharesMother) related.add(m.id);
+    }
+    if (showHistory) {
+      for (final e in _historicalEdges) {
+        if (e.edgeType == EdgeType.formerSpouseOf) {
+          if (e.sourceId == focusId) related.add(e.targetId);
+          if (e.targetId == focusId) related.add(e.sourceId);
+        }
+      }
+    }
+    return related;
+  }
+
+  void setDisplayMode(CanvasDisplayMode mode) {
+    if (displayMode == mode) return;
+    displayMode = mode;
+    if (_nodesById.isNotEmpty) {
+      resetLayout();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateVitalStatus({
+    required int memberId,
+    required bool isDeceased,
+    String? dateOfDeath,
+    String? deathRemark,
+    bool clearDateOfDeath = false,
+  }) async {
+    isSaving = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updated = await _api.updateVitalStatus(
+        memberId: memberId,
+        isDeceased: isDeceased,
+        dateOfDeath: dateOfDeath,
+        deathRemark: deathRemark,
+        clearDateOfDeath: clearDateOfDeath,
+      );
+      _nodesById[updated.id] = updated;
+      if (selectedNode?.id == updated.id) {
+        selectedNode = updated;
+      }
+      infoMessage = isDeceased
+          ? 'Marked ${updated.fullNameEn} as Deceased.'
+          : 'Restored ${updated.fullNameEn} to Alive.';
+      return true;
+    } catch (e) {
+      errorMessage = e.toString();
+      return false;
+    } finally {
+      isSaving = false;
+      notifyListeners();
+    }
+  }
 
   GraphResponse get currentGraphSnapshot {
     final householdIds = _nodesById.values.map((m) => m.householdId).whereType<int>().toSet();
@@ -220,6 +363,7 @@ class WorkstationController extends ChangeNotifier {
         serialNumber: isNrc ? null : normalized,
         degree: 0,
         viewMode: viewMode,
+        includeHistory: showHistory,
       );
 
       _activeNrc = isNrc ? normalized : null;
@@ -416,27 +560,29 @@ class WorkstationController extends ChangeNotifier {
   // ==================== VISUAL LINKING & MOVING ====================
 
   void startLinking(int sourceNodeId, Offset canvasCursorPos) {
-    linkingSourceNodeId = sourceNodeId;
-    linkingCursorPos = canvasCursorPos;
+    activeLinkSourceId = sourceNodeId;
+    activeLinkCursorPosition = canvasCursorPos;
     linkingHoveredTargetNodeId = null;
     hoveredHouseholdFrameId = null;
+    selectedEdge = null;
     notifyListeners();
   }
 
   void updateLinkingCursor(Offset canvasCursorPos) {
-    if (linkingSourceNodeId == null) return;
-    linkingCursorPos = canvasCursorPos;
-    linkingHoveredTargetNodeId = _hitTestNode(canvasCursorPos, excludeId: linkingSourceNodeId);
+    if (activeLinkSourceId == null) return;
+    activeLinkCursorPosition = canvasCursorPos;
+    final srcNode = _nodesById[activeLinkSourceId!];
+    linkingHoveredTargetNodeId = _hitTestNode(canvasCursorPos, excludeId: activeLinkSourceId);
     hoveredHouseholdFrameId = linkingHoveredTargetNodeId == null
-        ? _hitTestHouseholdFrame(canvasCursorPos)
+        ? _hitTestHouseholdFrame(canvasCursorPos, excludeHouseholdId: srcNode?.householdId)
         : null;
     notifyListeners();
   }
 
   void cancelLinking() {
-    if (linkingSourceNodeId == null) return;
-    linkingSourceNodeId = null;
-    linkingCursorPos = null;
+    if (activeLinkSourceId == null) return;
+    activeLinkSourceId = null;
+    activeLinkCursorPosition = null;
     linkingHoveredTargetNodeId = null;
     hoveredHouseholdFrameId = null;
     notifyListeners();
@@ -528,23 +674,34 @@ class WorkstationController extends ChangeNotifier {
     required int memberId,
     required int targetHouseholdId,
     required String relationshipToHead,
+    String? reason,
   }) async {
     isSaving = true;
     errorMessage = null;
     notifyListeners();
 
     try {
+      final previousHh = _nodesById[memberId]?.household;
       final updated = await _api.moveHousehold(
         memberId: memberId,
         targetHouseholdId: targetHouseholdId,
         relationshipToHead: relationshipToHead,
+        reason: reason,
       );
       _nodesById[updated.id] = updated;
       _emptyHouseholds.remove(targetHouseholdId);
       _emptyHouseholdPositions.remove(targetHouseholdId);
       _alwaysShowSingleHouseholdFrame = true;
 
-      // Snap node cleanly inside the target household group frame.
+      if (previousHh != null && previousHh.id != targetHouseholdId && displayMode == CanvasDisplayMode.cards) {
+        final stillHasMember = _nodesById.values.any((n) => n.householdId == previousHh.id);
+        if (!stillHasMember && showHistory) {
+          final prevPos = _nodePositions[memberId] ?? _findOpenHouseholdOrigin();
+          _emptyHouseholds[previousHh.id] = previousHh;
+          _emptyHouseholdPositions[previousHh.id] = prevPos;
+        }
+      }
+
       final snapPos = _computeSnapPositionInsideHousehold(targetHouseholdId, excludeId: memberId);
       if (snapPos != null) {
         _nodePositions[memberId] = snapPos;
@@ -552,8 +709,12 @@ class WorkstationController extends ChangeNotifier {
 
       if (selectedNode?.id == memberId) {
         selectedNode = updated;
+        await loadHistoryForNode(memberId);
       }
       _rebuildEdges();
+      if (showHistory) {
+        await _fetchHistoryForCanvasNodes();
+      }
       infoMessage = 'Moved ${updated.fullNameEn} to ${updated.serialNumber ?? 'HH#$targetHouseholdId'} as ${updated.relationshipToHead}.';
       await refreshHouseholds();
       return true;
@@ -563,6 +724,207 @@ class WorkstationController extends ChangeNotifier {
     } finally {
       isSaving = false;
       notifyListeners();
+    }
+  }
+
+  Future<bool> divorceCurrentSpouse({
+    required int memberId,
+    String? endDate,
+    String? reason,
+  }) async {
+    final formerSpouseId = _nodesById[memberId]?.spouseId;
+    isSaving = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updated = await _api.divorceCitizen(
+        memberId: memberId,
+        endDate: endDate,
+        reason: reason,
+      );
+      _nodesById[updated.id] = updated;
+      if (formerSpouseId != null && _nodesById.containsKey(formerSpouseId)) {
+        final ex = _nodesById[formerSpouseId]!;
+        if (ex.spouseId == memberId) {
+          _nodesById[formerSpouseId] = _copyNodeWithLinks(ex, clearSpouse: true);
+        }
+      }
+      if (selectedNode?.id == memberId) {
+        selectedNode = updated;
+      }
+      _exhaustedDirections.remove(memberId);
+      if (formerSpouseId != null) _exhaustedDirections.remove(formerSpouseId);
+      selectedEdge = null;
+      _rebuildEdges();
+      await loadHistoryForNode(memberId);
+      if (showHistory) {
+        await _fetchHistoryForCanvasNodes();
+      }
+      infoMessage = 'Marked as divorced. Children lineage links preserved.';
+      return true;
+    } catch (e) {
+      errorMessage = e.toString();
+      return false;
+    } finally {
+      isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleShowHistory(bool enabled) async {
+    if (showHistory == enabled) return;
+    showHistory = enabled;
+    selectedEdge = null;
+    notifyListeners();
+
+    if (!enabled) {
+      _historicalEdges.clear();
+      notifyListeners();
+      return;
+    }
+    if (_nodesById.isNotEmpty) {
+      await _fetchHistoryForCanvasNodes();
+    }
+  }
+
+  Future<void> loadHistoryForNode(int memberId) async {
+    isLoadingHistory = true;
+    notifyListeners();
+    try {
+      final fetched = await _api.getCitizenHistory(memberId);
+      if (selectedNode?.id == memberId) {
+        selectedNodeHistory = fetched;
+      }
+    } catch (_) {
+      // Non-blocking history load
+    } finally {
+      isLoadingHistory = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> showHouseholdOnCanvas(int householdId, String? serialNumber) async {
+    if (serialNumber == null || serialNumber.trim().isEmpty) return;
+    isLoadingGraph = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final fetched = await _api.getHouseholdTree(
+        serialNumber: serialNumber,
+        degree: 0,
+        viewMode: viewMode,
+        includeHistory: showHistory,
+      );
+      _alwaysShowSingleHouseholdFrame = true;
+      _emptyHouseholds.remove(householdId);
+      _emptyHouseholdPositions.remove(householdId);
+      _dropNodesOntoCanvas(fetched.nodes);
+      _mergeHistoricalEdges(fetched.edges);
+      infoMessage = 'Loaded previous household $serialNumber onto canvas.';
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isLoadingGraph = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _fetchHistoryForCanvasNodes() async {
+    final ids = _nodesById.keys.toList();
+    if (ids.isEmpty) return;
+
+    isLoadingGraph = true;
+    notifyListeners();
+    try {
+      final seenHistKeys = <String>{};
+      final nextHistEdges = <GraphEdge>[];
+      final existingPositions = Map<int, Offset>.from(_nodePositions);
+      final newlyAdded = <MemberNode>[];
+
+      for (final id in ids) {
+        final fetched = await _api.getCitizenRelations(
+          citizenId: id,
+          direction: RelationDirection.all,
+          viewMode: viewMode,
+          includeHistory: true,
+        );
+
+        for (final candidate in fetched.nodes) {
+          final isNew = !_nodesById.containsKey(candidate.id);
+          final isHistoricalPartner = fetched.edges.any(
+            (e) => e.edgeType == EdgeType.formerSpouseOf &&
+                (e.sourceId == candidate.id || e.targetId == candidate.id),
+          );
+          if (isNew && isHistoricalPartner) {
+            _nodesById[candidate.id] = candidate;
+            newlyAdded.add(candidate);
+          }
+        }
+
+        for (final edge in fetched.edges) {
+          if (!edge.edgeType.isHistorical) continue;
+          final key = '${edge.sourceId}->${edge.targetId}:${edge.edgeType.wireValue}';
+          if (seenHistKeys.add(key)) {
+            nextHistEdges.add(edge);
+          }
+        }
+      }
+
+      if (newlyAdded.isNotEmpty) {
+        final anchor = _nodePositions.values.isNotEmpty ? _computeCentroid() + const Offset(280, 0) : const Offset(1700, 1200);
+        final occupied = existingPositions.values
+            .map((p) => Rect.fromLTWH(p.dx, p.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight))
+            .toList();
+        final placements = placeDirectionalNeighbors(anchor, RelationDirection.right, newlyAdded, occupied);
+        for (final m in newlyAdded) {
+          _nodePositions[m.id] = placements[m.id] ?? anchor;
+        }
+      }
+
+      if (displayMode == CanvasDisplayMode.cards) {
+        for (final edge in nextHistEdges) {
+          if (edge.edgeType != EdgeType.previousHouseholdLink) continue;
+          final hhId = edge.targetId;
+          final hasVisibleNode = _nodesById.values.any((n) => n.householdId == hhId);
+          if (!hasVisibleNode && !_emptyHouseholds.containsKey(hhId)) {
+            final summary = households.where((h) => h.id == hhId).toList();
+            final serial = summary.isNotEmpty ? summary.first.serialNumber : edge.label;
+            final township = summary.isNotEmpty ? summary.first.township : null;
+            final state = summary.isNotEmpty ? summary.first.stateDivision : null;
+            _emptyHouseholds[hhId] = HouseholdHeader(
+              id: hhId,
+              serialNumber: serial,
+              township: township,
+              stateDivision: state,
+            );
+            _emptyHouseholdPositions[hhId] = _findOpenHouseholdOrigin();
+          }
+        }
+      }
+
+      _historicalEdges
+        ..clear()
+        ..addAll(nextHistEdges);
+      _rebuildEdges();
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isLoadingGraph = false;
+      notifyListeners();
+    }
+  }
+
+  void _mergeHistoricalEdges(List<GraphEdge> incoming) {
+    final existing = _historicalEdges
+        .map((e) => '${e.sourceId}->${e.targetId}:${e.edgeType.wireValue}')
+        .toSet();
+    for (final edge in incoming) {
+      if (!edge.edgeType.isHistorical) continue;
+      final key = '${edge.sourceId}->${edge.targetId}:${edge.edgeType.wireValue}';
+      if (existing.add(key)) {
+        _historicalEdges.add(edge);
+      }
     }
   }
 
@@ -592,6 +954,7 @@ class WorkstationController extends ChangeNotifier {
         citizenId: nodeId,
         direction: direction,
         viewMode: viewMode,
+        includeHistory: showHistory,
       );
 
       final existingNrcs = _nodesById.values
@@ -654,17 +1017,14 @@ class WorkstationController extends ChangeNotifier {
     final current = _nodePositions[nodeId];
     if (current == null) return;
     final nextX = (current.dx + delta.dx)
-        .clamp(24.0, TreeLayoutMetrics.canvasWidth - TreeLayoutMetrics.nodeWidth - 24.0);
+        .clamp(24.0, TreeLayoutMetrics.canvasWidth - currentNodeWidth - 24.0);
     final nextY = (current.dy + delta.dy)
-        .clamp(24.0, TreeLayoutMetrics.canvasHeight - TreeLayoutMetrics.nodeHeight - 24.0);
+        .clamp(24.0, TreeLayoutMetrics.canvasHeight - currentNodeHeight - 24.0);
     final nextPos = Offset(nextX, nextY);
     _nodePositions[nodeId] = nextPos;
 
     final node = _nodesById[nodeId];
-    final center = Offset(
-      nextPos.dx + TreeLayoutMetrics.nodeWidth / 2,
-      nextPos.dy + TreeLayoutMetrics.nodeHeight / 2,
-    );
+    final center = Offset(nextPos.dx + currentNodeWidth / 2, nextPos.dy + currentNodeHeight / 2);
     hoveredHouseholdFrameId = _hitTestHouseholdFrame(center, excludeHouseholdId: node?.householdId);
     notifyListeners();
   }
@@ -698,7 +1058,9 @@ class WorkstationController extends ChangeNotifier {
     if (openDrawer) {
       isDrawerOpen = true;
     }
+    selectedNodeHistory = null;
     notifyListeners();
+    loadHistoryForNode(node.id);
   }
 
   void selectHouseholdFrame(HouseholdFrame frame) {
@@ -732,6 +1094,7 @@ class WorkstationController extends ChangeNotifier {
     selectedHousehold = null;
     selectedEdge = null;
     isDrawerOpen = true;
+    selectedNodeHistory = null;
     if (center) {
       final pos = _nodePositions[nodeId];
       if (pos != null) {
@@ -743,6 +1106,7 @@ class WorkstationController extends ChangeNotifier {
       }
     }
     notifyListeners();
+    loadHistoryForNode(nodeId);
   }
 
   void setDrawerOpen(bool open) {
@@ -766,13 +1130,20 @@ class WorkstationController extends ChangeNotifier {
   void resetLayout() {
     if (_nodesById.isEmpty) return;
     const center = Offset(TreeLayoutMetrics.canvasWidth / 2, TreeLayoutMetrics.canvasHeight / 2);
-    final recomputed = computeInitialPositions(nodes, center);
+    final recomputed = displayMode == CanvasDisplayMode.genogram
+        ? computeTidyGenogramLayout(
+            nodes,
+            center,
+            includeFormerSpouses: showHistory,
+            edges: _historicalEdges,
+          )
+        : computeInitialPositions(nodes, center);
     _nodePositions
       ..clear()
       ..addAll(recomputed);
     lastCenterTarget = _computeCentroid();
     centerRequestId++;
-    infoMessage = 'Layout reset.';
+    infoMessage = displayMode == CanvasDisplayMode.genogram ? 'Tidy tree applied.' : 'Layout reset.';
     notifyListeners();
   }
 
@@ -780,16 +1151,19 @@ class WorkstationController extends ChangeNotifier {
     _nodesById.clear();
     _nodePositions.clear();
     _edges.clear();
+    _historicalEdges.clear();
     _emptyHouseholds.clear();
     _emptyHouseholdPositions.clear();
     _exhaustedDirections.clear();
     _expandingKeys.clear();
+    _collapsedParentIds.clear();
     selectedNode = null;
+    selectedNodeHistory = null;
     selectedHousehold = null;
     selectedEdge = null;
     draggingNodeId = null;
-    linkingSourceNodeId = null;
-    linkingCursorPos = null;
+    activeLinkSourceId = null;
+    activeLinkCursorPosition = null;
     linkingHoveredTargetNodeId = null;
     hoveredHouseholdFrameId = null;
     crossCheckReport = null;
@@ -867,16 +1241,40 @@ class WorkstationController extends ChangeNotifier {
   // ==================== INTERNAL HELPERS ====================
 
   int? _hitTestNode(Offset point, {int? excludeId}) {
+    final hidden = _computeHiddenDescendantIds();
     for (final node in _nodesById.values) {
-      if (node.id == excludeId) continue;
+      if (node.id == excludeId || hidden.contains(node.id)) continue;
       final pos = _nodePositions[node.id];
       if (pos == null) continue;
-      final rect = Rect.fromLTWH(pos.dx, pos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight);
-      if (rect.inflate(6).contains(point)) {
+      final rect = Rect.fromLTWH(pos.dx, pos.dy, currentNodeWidth, currentNodeHeight);
+      if (rect.inflate(8).contains(point)) {
         return node.id;
       }
     }
     return null;
+  }
+
+  Set<int> _descendantsOf(int rootId) {
+    final descendants = <int>{};
+    final queue = <int>[rootId];
+    while (queue.isNotEmpty) {
+      final cur = queue.removeLast();
+      for (final m in _nodesById.values) {
+        if ((m.fatherId == cur || m.motherId == cur) && descendants.add(m.id)) {
+          queue.add(m.id);
+        }
+      }
+    }
+    return descendants;
+  }
+
+  Set<int> _computeHiddenDescendantIds() {
+    if (_collapsedParentIds.isEmpty) return const {};
+    final hidden = <int>{};
+    for (final parentId in _collapsedParentIds) {
+      hidden.addAll(_descendantsOf(parentId));
+    }
+    return hidden;
   }
 
   int? _hitTestHouseholdFrame(Offset point, {int? excludeHouseholdId}) {
@@ -985,7 +1383,15 @@ class WorkstationController extends ChangeNotifier {
     }
 
     const center = Offset(TreeLayoutMetrics.canvasWidth / 2, TreeLayoutMetrics.canvasHeight / 2);
-    _nodePositions.addAll(computeInitialPositions(deduped, center));
+    final initial = displayMode == CanvasDisplayMode.genogram
+        ? computeTidyGenogramLayout(
+            deduped,
+            center,
+            includeFormerSpouses: showHistory,
+            edges: incomingEdges,
+          )
+        : computeInitialPositions(deduped, center);
+    _nodePositions.addAll(initial);
     _rebuildEdges(extraEdges: incomingEdges);
 
     if (deduped.length == 1) {
@@ -1081,8 +1487,11 @@ class WorkstationController extends ChangeNotifier {
     }
 
     for (final edge in extraEdges) {
+      if (edge.edgeType.isHistorical) continue;
       add(edge.sourceId, edge.targetId, edge.edgeType, edge.label ?? edge.edgeType.label, edge.crossHousehold);
     }
+
+    _mergeHistoricalEdges(extraEdges);
 
     _edges
       ..clear()
@@ -1140,6 +1549,11 @@ class WorkstationController extends ChangeNotifier {
       recordStatus: node.recordStatus,
       rawSourceJson: node.rawSourceJson,
       household: header,
+      dateOfDeath: node.dateOfDeath,
+      deathRemark: node.deathRemark,
+      isDeceased: node.isDeceased,
+      age: node.age,
+      ageDisplay: node.ageDisplay,
     );
   }
 
@@ -1181,6 +1595,11 @@ class WorkstationController extends ChangeNotifier {
       recordStatus: node.recordStatus,
       rawSourceJson: node.rawSourceJson,
       household: node.household,
+      dateOfDeath: node.dateOfDeath,
+      deathRemark: node.deathRemark,
+      isDeceased: node.isDeceased,
+      age: node.age,
+      ageDisplay: node.ageDisplay,
     );
   }
 }

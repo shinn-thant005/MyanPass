@@ -26,8 +26,9 @@ public class CitizenRelationsController {
             @PathVariable Long id,
             @RequestParam(defaultValue = "ALL") RelationDirection direction,
             @RequestParam(defaultValue = "STANDARD") ViewMode viewMode,
+            @RequestParam(defaultValue = "false") boolean includeHistory,
             @RequestHeader(value = "X-Actor-Id", required = false) String actor
     ) {
-        return graphService.getCitizenRelations(id, direction, viewMode, actor);
+        return graphService.getCitizenRelations(id, direction, viewMode, includeHistory, actor);
     }
 }

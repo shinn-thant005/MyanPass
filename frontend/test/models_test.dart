@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myanpass_frontend/models/enums.dart';
 import 'package:myanpass_frontend/models/graph_models.dart';
+import 'package:myanpass_frontend/theme/myanpass_theme.dart';
+import 'package:myanpass_frontend/widgets/genogram_layout.dart';
 import 'package:myanpass_frontend/widgets/tree_layout.dart';
 
 void main() {
@@ -194,5 +196,131 @@ void main() {
     expect(frames.length, 1);
     expect(frames.single.serialNumber, 'HH-105');
     expect(frames.single.subtitle, contains('Kamayut'));
+  });
+
+  test('Historical edges and CitizenHistory parse cleanly', () {
+    final edge = GraphEdge.fromJson({
+      'sourceId': 1,
+      'targetId': 2,
+      'edgeType': 'FORMER_SPOUSE_OF',
+      'label': 'Divorced',
+      'crossHousehold': true,
+      'status': 'DIVORCED',
+      'endDate': '2026-02-14',
+      'reason': 'Mutual agreement',
+    });
+    expect(edge.edgeType, EdgeType.formerSpouseOf);
+    expect(edge.edgeType.isHistorical, isTrue);
+    expect(edge.endDate, '2026-02-14');
+
+    final history = CitizenHistory.fromJson({
+      'memberId': 3,
+      'previousHouseholds': [
+        {
+          'householdId': 1,
+          'serialNumber': 'HH-101',
+          'township': 'Tamwe',
+          'relationshipToHead': 'Son',
+          'endDate': '2026-02-14',
+          'reason': 'Married',
+        },
+      ],
+      'formerSpouses': [
+        {
+          'memberId': 2,
+          'fullNameEn': 'Daw Khin Marlar',
+          'status': 'DIVORCED',
+          'endDate': '2026-02-14',
+        },
+      ],
+    });
+    expect(history.isEmpty, isFalse);
+    expect(history.previousHouseholds.single.serialNumber, 'HH-101');
+    expect(history.formerSpouses.single.status, 'DIVORCED');
+  });
+
+  test('Vital status, age display, and TidyGenogramLayout work cleanly', () {
+    final father = MemberNode.fromJson({
+      'id': 1,
+      'householdId': 1,
+      'serialNumber': 'HH-101',
+      'srNo': 1,
+      'degree': 0,
+      'primaryLabel': 'U Aung Min',
+      'secondaryLabel': 'ဦးအောင်မင်း',
+      'fullNameEn': 'U Aung Min',
+      'sex': 'M',
+      'spouseId': 2,
+      'relationshipToHead': 'Head',
+      'recordStatus': 'ACTIVE',
+      'isDeceased': false,
+      'age': 68,
+      'ageDisplay': '68 yrs',
+    });
+    final mother = MemberNode.fromJson({
+      'id': 2,
+      'householdId': 1,
+      'serialNumber': 'HH-101',
+      'srNo': 2,
+      'degree': 0,
+      'primaryLabel': 'Daw Mya Yin',
+      'secondaryLabel': 'ဒေါ်မြယဉ်',
+      'fullNameEn': 'Daw Mya Yin',
+      'sex': 'F',
+      'spouseId': 1,
+      'dateOfBirth': '1940-02-14',
+      'dateOfDeath': '2021-08-19',
+      'relationshipToHead': 'Mother-in-law',
+      'recordStatus': 'DECEASED',
+      'isDeceased': true,
+      'age': 81,
+      'ageDisplay': 'Age 81 (1940–2021)',
+    });
+    final child = MemberNode.fromJson({
+      'id': 3,
+      'householdId': 1,
+      'serialNumber': 'HH-101',
+      'srNo': 3,
+      'degree': 1,
+      'primaryLabel': 'Maung Kyaw Zin',
+      'secondaryLabel': 'မောင်ကျော်ဇင်',
+      'fullNameEn': 'Maung Kyaw Zin',
+      'sex': 'M',
+      'fatherId': 1,
+      'motherId': 2,
+      'relationshipToHead': 'Son',
+      'recordStatus': 'ACTIVE',
+      'age': 38,
+      'ageDisplay': '38 yrs',
+    });
+
+    expect(mother.effectiveDeceased, isTrue);
+    expect(mother.compactLifespanOrAge, '1940–2021 · Age 81');
+    expect(father.compactLifespanOrAge, '68 yrs');
+
+    final layout = computeTidyGenogramLayout([father, mother, child], const Offset(1700, 1200));
+    expect(layout[1]!.dy, equals(layout[2]!.dy));
+    expect(layout[1]!.dx, lessThan(layout[2]!.dx)); // Male left, Female right
+    expect(layout[3]!.dy, greaterThan(layout[1]!.dy)); // Child row below parents
+
+    final buses = <(double, double, double)>[];
+    final y1 = resolveBusYOffset(100, 0, 200, buses);
+    final y2 = resolveBusYOffset(100, 50, 250, buses);
+    expect(y2, isNot(equals(y1))); // Staggered ±10px to avoid bus overlap
+  });
+
+  test('MyanPassPalette defines distinct high-contrast light and dark tokens', () {
+    const light = MyanPassPalette.light;
+    const dark = MyanPassPalette.dark;
+
+    expect(light.isDark, isFalse);
+    expect(dark.isDark, isTrue);
+    expect(dark.canvasBg, isNot(equals(const Color(0xFF000000))));
+    expect(dark.canvasBg, isNot(equals(light.canvasBg)));
+    expect(dark.linePrimary, isNot(equals(dark.canvasBg)));
+    expect(dark.deceasedX, isNot(equals(dark.deceasedFill)));
+    expect(dark.surface, isNot(equals(dark.canvasBg)));
+    expect(dark.severityAccent(Severity.medium), isNot(equals(dark.severitySurface(Severity.medium))));
+    expect(dark.severityAccent(Severity.critical), isNot(equals(dark.severitySurface(Severity.critical))));
   });
 }

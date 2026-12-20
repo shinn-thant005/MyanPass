@@ -52,9 +52,10 @@ public class HouseholdTreeController {
             @Max(value = 3, message = "degree must be between 0 and 3")
             int degree,
             @RequestParam(defaultValue = "STANDARD") ViewMode viewMode,
+            @RequestParam(defaultValue = "false") boolean includeHistory,
             @RequestHeader(value = "X-Actor-Id", required = false) String actor
     ) {
-        return graphService.getHouseholdTree(nrc, uid, serialNumber, degree, viewMode, actor, true);
+        return graphService.getHouseholdTree(nrc, uid, serialNumber, degree, viewMode, includeHistory, actor, true);
     }
 
     @GetMapping("/households")

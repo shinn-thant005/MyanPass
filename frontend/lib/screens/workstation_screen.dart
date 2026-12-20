@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/workstation_controller.dart';
+import '../theme/myanpass_theme.dart';
 import '../widgets/ai_status_badge.dart';
 import '../widgets/family_tree_canvas.dart';
 import '../widgets/inspector_panel.dart';
@@ -13,19 +14,21 @@ class WorkstationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<WorkstationController>();
+    final palette = MyanPassPalette.of(context);
 
     return Scaffold(
+      backgroundColor: palette.canvasBg,
       body: SafeArea(
         child: Column(
           children: [
             const TopToolbar(),
             if (controller.errorMessage != null)
               MaterialBanner(
-                backgroundColor: const Color(0xFFFEF2F2),
-                leading: const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626)),
+                backgroundColor: palette.errorBg,
+                leading: Icon(Icons.error_outline_rounded, color: palette.errorFg),
                 content: Text(
                   controller.errorMessage!,
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF991B1B)),
+                  style: TextStyle(fontSize: 12.5, color: palette.errorFg),
                 ),
                 actions: [
                   TextButton(
@@ -38,9 +41,9 @@ class WorkstationScreen extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEEF2FF),
-                  border: Border(bottom: BorderSide(color: Color(0xFFC7D2FE))),
+                decoration: BoxDecoration(
+                  color: palette.aiBannerBg,
+                  border: Border(bottom: BorderSide(color: palette.aiBannerBorder)),
                 ),
                 child: Row(
                   children: [
@@ -49,17 +52,17 @@ class WorkstationScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         controller.aiBannerText!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF312E81),
+                          color: palette.aiBannerFg,
                         ),
                       ),
                     ),
                     IconButton(
                       tooltip: 'Dismiss AI banner',
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF4338CA)),
+                      icon: Icon(Icons.close_rounded, size: 16, color: palette.aiBannerFg),
                       onPressed: controller.dismissAiBanner,
                     ),
                   ],
@@ -79,10 +82,10 @@ class WorkstationScreen extends StatelessWidget {
                           curve: Curves.easeOutCubic,
                           alignment: Alignment.centerRight,
                           child: controller.isDrawerOpen
-                              ? const Row(
+                              ? Row(
                                   children: [
-                                    VerticalDivider(width: 1, thickness: 1),
-                                    SizedBox(width: 390, child: InspectorPanel()),
+                                    VerticalDivider(width: 1, thickness: 1, color: palette.border),
+                                    const SizedBox(width: 390, child: InspectorPanel()),
                                   ],
                                 )
                               : const SizedBox.shrink(),
@@ -94,7 +97,7 @@ class WorkstationScreen extends StatelessWidget {
                     children: [
                       const Expanded(child: FamilyTreeCanvas()),
                       if (controller.isDrawerOpen) ...[
-                        const Divider(height: 1, thickness: 1),
+                        Divider(height: 1, thickness: 1, color: palette.border),
                         const SizedBox(height: 320, child: InspectorPanel()),
                       ],
                     ],

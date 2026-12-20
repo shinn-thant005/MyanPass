@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/enums.dart';
 import '../state/workstation_controller.dart';
+import '../theme/myanpass_theme.dart';
 import 'ai_status_badge.dart';
 import 'entity_forms.dart';
 
@@ -36,12 +37,13 @@ class _TopToolbarState extends State<TopToolbar> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<WorkstationController>();
-    final theme = Theme.of(context);
+    final palette = MyanPassPalette.of(context);
+    final isDark = palette.isDark;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(180))),
+        color: palette.surface,
+        border: Border(bottom: BorderSide(color: palette.border)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Column(
@@ -70,13 +72,13 @@ class _TopToolbarState extends State<TopToolbar> {
                     ),
                   ),
                   const SizedBox(width: 9),
-                  const Text(
+                  Text(
                     'MyanPass',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.2,
-                      color: Color(0xFF0F172A),
+                      color: palette.textPrimary,
                     ),
                   ),
                 ],
@@ -86,9 +88,9 @@ class _TopToolbarState extends State<TopToolbar> {
               Container(
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: palette.surfaceMuted,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  border: Border.all(color: palette.border),
                 ),
                 padding: const EdgeInsets.only(left: 10, right: 4),
                 child: Row(
@@ -97,11 +99,12 @@ class _TopToolbarState extends State<TopToolbar> {
                     DropdownButtonHideUnderline(
                       child: DropdownButton<LookupType>(
                         value: controller.lookupType,
+                        dropdownColor: palette.surface,
                         isDense: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F4C5C),
+                          color: palette.accent,
                         ),
                         items: [
                           for (final type in LookupType.values)
@@ -111,9 +114,7 @@ class _TopToolbarState extends State<TopToolbar> {
                             ),
                         ],
                         onChanged: (next) {
-                          if (next != null) {
-                            controller.setLookupType(next);
-                          }
+                          if (next != null) controller.setLookupType(next);
                         },
                       ),
                     ),
@@ -121,20 +122,22 @@ class _TopToolbarState extends State<TopToolbar> {
                       width: 1,
                       height: 20,
                       margin: const EdgeInsets.symmetric(horizontal: 8),
-                      color: const Color(0xFFCBD5E1),
+                      color: palette.border,
                     ),
                     SizedBox(
-                      width: 220,
+                      width: 215,
                       child: TextField(
                         controller: _structuredController,
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _runStructured(controller),
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13, color: palette.textPrimary),
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           hintText: controller.lookupType.hint,
-                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          hintStyle: TextStyle(fontSize: 12, color: palette.textMuted),
                           contentPadding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                       ),
@@ -143,10 +146,8 @@ class _TopToolbarState extends State<TopToolbar> {
                       IconButton(
                         tooltip: 'Clear input',
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF94A3B8)),
-                        onPressed: () {
-                          setState(() => _structuredController.clear());
-                        },
+                        icon: Icon(Icons.close_rounded, size: 15, color: palette.textMuted),
+                        onPressed: () => setState(() => _structuredController.clear()),
                       ),
                     const SizedBox(width: 2),
                     FilledButton(
@@ -162,9 +163,10 @@ class _TopToolbarState extends State<TopToolbar> {
                 ),
               ),
 
-              // 2. Compact + Add dropdown menu (New Person | New Household)
+              // 2. Compact + Add dropdown menu
               PopupMenuButton<String>(
                 tooltip: 'Add Person or Household',
+                color: palette.surface,
                 onSelected: (choice) {
                   if (choice == 'person') {
                     showPersonFormDialog(context);
@@ -172,14 +174,14 @@ class _TopToolbarState extends State<TopToolbar> {
                     showHouseholdFormDialog(context);
                   }
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem<String>(
                     value: 'person',
                     child: ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.person_add_alt_1_outlined, size: 18, color: Color(0xFF0F4C5C)),
-                      title: Text('New Person', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      leading: Icon(Icons.person_add_alt_1_outlined, size: 18, color: palette.accent),
+                      title: Text('New Person', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
                     ),
                   ),
                   PopupMenuItem<String>(
@@ -187,8 +189,8 @@ class _TopToolbarState extends State<TopToolbar> {
                     child: ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.add_home_work_outlined, size: 18, color: Color(0xFF0F4C5C)),
-                      title: Text('New Household', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      leading: Icon(Icons.add_home_work_outlined, size: 18, color: palette.accent),
+                      title: Text('New Household', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
                     ),
                   ),
                 ],
@@ -222,10 +224,10 @@ class _TopToolbarState extends State<TopToolbar> {
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: _aiBarExpanded ? const Color(0xFFEEF2FF) : Colors.white,
+                    color: _aiBarExpanded ? palette.aiBannerBg : palette.surface,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: _aiBarExpanded ? const Color(0xFF818CF8) : const Color(0xFFCBD5E1),
+                      color: _aiBarExpanded ? palette.aiBannerBorder : palette.border,
                     ),
                   ),
                   child: Row(
@@ -234,7 +236,7 @@ class _TopToolbarState extends State<TopToolbar> {
                       Icon(
                         Icons.auto_awesome_rounded,
                         size: 15,
-                        color: _aiBarExpanded ? const Color(0xFF4338CA) : const Color(0xFF475569),
+                        color: _aiBarExpanded ? palette.aiBannerFg : palette.textSecondary,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -242,38 +244,39 @@ class _TopToolbarState extends State<TopToolbar> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: _aiBarExpanded ? const Color(0xFF3730A3) : const Color(0xFF334155),
+                          color: _aiBarExpanded ? palette.aiBannerFg : palette.textPrimary,
                         ),
                       ),
                       const SizedBox(width: 4),
                       Icon(
                         _aiBarExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                         size: 16,
-                        color: _aiBarExpanded ? const Color(0xFF4338CA) : const Color(0xFF64748B),
+                        color: _aiBarExpanded ? palette.aiBannerFg : palette.textMuted,
                       ),
                     ],
                   ),
                 ),
               ),
 
-              // 3. Compact utility controls
+              // View mode dropdown
               Container(
                 height: 34,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: palette.surface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: palette.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<ViewMode>(
                     value: controller.viewMode,
+                    dropdownColor: palette.surface,
                     isDense: true,
-                    icon: const Icon(Icons.unfold_more_rounded, size: 16, color: Color(0xFF64748B)),
-                    style: const TextStyle(
+                    icon: Icon(Icons.unfold_more_rounded, size: 16, color: palette.textMuted),
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155),
+                      color: palette.textPrimary,
                     ),
                     items: [
                       for (final mode in ViewMode.values)
@@ -289,16 +292,57 @@ class _TopToolbarState extends State<TopToolbar> {
                 ),
               ),
 
-              IconButton(
-                tooltip: 'Reset Layout',
+              // Layout toggle (Genogram default | Cards)
+              SegmentedButton<CanvasDisplayMode>(
+                segments: [
+                  for (final m in CanvasDisplayMode.values)
+                    ButtonSegment<CanvasDisplayMode>(value: m, label: Text(m.label)),
+                ],
+                selected: {controller.displayMode},
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                  textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+                onSelectionChanged: (sel) {
+                  if (sel.isNotEmpty) controller.setDisplayMode(sel.first);
+                },
+              ),
+
+              // Show History toggle chip (default OFF)
+              FilterChip(
+                label: Text(
+                  'Show History',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: controller.showHistory ? palette.historyChipSelectedFg : palette.textPrimary,
+                  ),
+                ),
+                avatar: Icon(
+                  Icons.history_rounded,
+                  size: 15,
+                  color: controller.showHistory ? palette.historyChipSelectedFg : palette.textMuted,
+                ),
+                selected: controller.showHistory,
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.grid_view_outlined, size: 19, color: Color(0xFF475569)),
+                backgroundColor: palette.surface,
+                selectedColor: palette.historyChipSelectedBg,
+                side: BorderSide(color: controller.showHistory ? palette.pillDivorcedBorder : palette.border),
+                onSelected: (value) => controller.toggleShowHistory(value),
+              ),
+
+              IconButton(
+                tooltip: controller.displayMode == CanvasDisplayMode.genogram ? 'Tidy Tree' : 'Reset Layout',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.auto_fix_high_outlined, size: 19, color: palette.textSecondary),
                 onPressed: controller.hasNodes ? controller.resetLayout : null,
               ),
               IconButton(
                 tooltip: 'Clear Canvas',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.layers_clear_outlined, size: 19, color: Color(0xFF475569)),
+                icon: Icon(Icons.layers_clear_outlined, size: 19, color: palette.textSecondary),
                 onPressed: controller.hasNodes ? controller.clearCanvas : null,
               ),
               IconButton(
@@ -307,16 +351,28 @@ class _TopToolbarState extends State<TopToolbar> {
                 icon: Icon(
                   controller.isDrawerOpen ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
                   size: 19,
-                  color: controller.isDrawerOpen ? const Color(0xFF0F4C5C) : const Color(0xFF475569),
+                  color: controller.isDrawerOpen ? palette.accent : palette.textSecondary,
                 ),
                 onPressed: () => controller.setDrawerOpen(!controller.isDrawerOpen),
+              ),
+
+              // Light / Dark theme toggle
+              IconButton(
+                tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                  size: 19,
+                  color: isDark ? const Color(0xFFFBBF24) : palette.textSecondary,
+                ),
+                onPressed: controller.toggleTheme,
               ),
 
               AiStatusBadge(status: controller.aiStatus, compact: true),
             ],
           ),
 
-          // Collapsible sleek Natural Language Retrieval bar (strictly routes to POST /api/v1/query/nl)
+          // Collapsible Natural Language Prompt Bar (strictly routes to POST /api/v1/query/nl)
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
@@ -326,27 +382,29 @@ class _TopToolbarState extends State<TopToolbar> {
                     child: Container(
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF).withAlpha(140),
+                        color: palette.aiBannerBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFC7D2FE)),
+                        border: Border.all(color: palette.aiBannerBorder),
                       ),
                       padding: const EdgeInsets.only(left: 12, right: 5),
                       child: Row(
                         children: [
-                          const Icon(Icons.psychology_outlined, size: 18, color: Color(0xFF4338CA)),
+                          Icon(Icons.psychology_outlined, size: 18, color: palette.aiBannerFg),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
                               controller: _aiPromptController,
                               onSubmitted: (_) => _runAi(controller),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: const InputDecoration(
+                              style: TextStyle(fontSize: 13, color: palette.textPrimary),
+                              decoration: InputDecoration(
                                 isDense: true,
                                 border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
                                 hintText:
                                     'Ask AI in English or Burmese (e.g. "Show profession hierarchy for HH-101")',
-                                hintStyle: TextStyle(fontSize: 12, color: Color(0xFF6366F1)),
-                                contentPadding: EdgeInsets.symmetric(vertical: 8),
+                                hintStyle: TextStyle(fontSize: 12, color: palette.aiBannerFg.withAlpha(185)),
+                                contentPadding: const EdgeInsets.symmetric(vertical: 8),
                               ),
                             ),
                           ),
@@ -358,7 +416,7 @@ class _TopToolbarState extends State<TopToolbar> {
                             },
                             style: TextButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              foregroundColor: const Color(0xFF4338CA),
+                              foregroundColor: palette.aiBannerFg,
                             ),
                             child: const Text('Example', style: TextStyle(fontSize: 11.5)),
                           ),
@@ -366,7 +424,8 @@ class _TopToolbarState extends State<TopToolbar> {
                           FilledButton(
                             onPressed: controller.isLoadingGraph ? null : () => _runAi(controller),
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF3730A3),
+                              backgroundColor: isDark ? const Color(0xFF4F46E5) : const Color(0xFF3730A3),
+                              foregroundColor: Colors.white,
                               minimumSize: const Size(0, 30),
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),

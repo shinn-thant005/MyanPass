@@ -2,4 +2,5 @@ C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\ai\FastApiH
 C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\ai\MockRuleBasedAiClientTest.java
 C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\controller\ApiControllersTest.java
 C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\controller\ManagementControllersTest.java
+C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\mapper\MemberAgeCalculatorTest.java
 C:\Infomatik\My Projects\MyanPass\backend\src\test\java\com\myanpass\service\CitizenManagementServiceTest.java
