@@ -14,6 +14,8 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -21,29 +23,59 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class FastApiHttpAiClientTest {
 
     @Test
-    void parseIntent_usesFastApiResponseWhenReachable() {
+    void parseIntent_mapsTeammateApiAiQueryContract() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
 
-        server.expect(requestTo("http://localhost:8000/ai/v1/parse-intent"))
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.query").value("Show profession hierarchy for HH-101"))
                 .andRespond(withSuccess("""
                         {
-                          "nrcNumber": null,
-                          "uidNumber": null,
-                          "serialNumber": "HH-101",
-                          "degree": 2,
-                          "viewMode": "PROFESSION",
-                          "explanation": "Parsed by local LLM.",
-                          "confidence": 0.97,
-                          "aiStatus": "FASTAPI_AI_CONNECTED"
+                          "action": "attribute_hierarchy",
+                          "target_type": "household",
+                          "target_value": "101",
+                          "degree": null,
+                          "display_fields": ["profession"],
+                          "clarification_reason": null
                         }
                         """, MediaType.APPLICATION_JSON));
 
-        ParsedIntentDto result = client.parseIntent("Show profession for HH-101");
+        ParsedIntentDto result = client.parseIntent("Show profession hierarchy for HH-101");
 
         assertThat(result.serialNumber()).isEqualTo("HH-101");
+        assertThat(result.degree()).isEqualTo(2);
         assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
+        assertThat(result.confidence()).isGreaterThan(0.8);
+        server.verify();
+    }
+
+    @Test
+    void parseIntent_mapsNrcOriginCityAndClarificationReason() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {
+                          "action": "origin_lookup",
+                          "target_type": "nrc",
+                          "target_value": "12/TaMaNa(N)142856",
+                          "degree": 1,
+                          "display_fields": ["origin_city"],
+                          "clarification_reason": "Multiple matching records found; please confirm household."
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("Show origin for 12/TaMaNa(N)142856");
+
+        assertThat(result.nrcNumber()).isEqualTo("12/TaMaNa(N)142856");
+        assertThat(result.degree()).isEqualTo(1);
+        assertThat(result.viewMode()).isEqualTo(ViewMode.ORIGIN_CITY);
+        assertThat(result.explanation()).contains("Multiple matching records found");
         assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
         server.verify();
     }
@@ -54,7 +86,7 @@ class FastApiHttpAiClientTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
 
-        server.expect(requestTo("http://localhost:8000/ai/v1/parse-intent"))
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
                 .andRespond(withServerError());
 
         ParsedIntentDto result = client.parseIntent("Show profession hierarchy for HH-101");

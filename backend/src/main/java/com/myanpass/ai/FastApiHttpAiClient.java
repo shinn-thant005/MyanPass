@@ -1,5 +1,7 @@
 package com.myanpass.ai;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.myanpass.domain.AiStatus;
 import com.myanpass.domain.Severity;
 import com.myanpass.domain.ViewMode;
@@ -15,11 +17,16 @@ import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * HTTP adapter implementing {@code contracts/ai-contract.json} against the upcoming
- * Python FastAPI + local LLM microservice. Automatically degrades to
- * {@link MockRuleBasedAiClient} with {@link AiStatus#DEGRADED} on error or timeout.
+ * HTTP adapter for the teammate's Local AI Module (FastAPI + Ollama qwen3:8b).
+ * <ul>
+ *   <li>NL Intent Parsing: {@code POST /api/ai/query}</li>
+ *   <li>Cross-Check Verification: {@code POST /ai/v1/cross-check}</li>
+ * </ul>
+ * Automatically degrades to {@link MockRuleBasedAiClient} with {@link AiStatus#DEGRADED}
+ * on connection error, 5xx, timeout, or invalid payload.
  */
 public class FastApiHttpAiClient implements AiClientPort {
 
@@ -36,29 +43,19 @@ public class FastApiHttpAiClient implements AiClientPort {
     @Override
     public ParsedIntentDto parseIntent(String prompt) {
         try {
-            ParseIntentWireRequest request = new ParseIntentWireRequest(prompt, 2, ViewMode.STANDARD);
-            ParsedIntentDto response = restClient.post()
-                    .uri("/ai/v1/parse-intent")
+            TeammateQueryRequest request = new TeammateQueryRequest(prompt);
+            TeammateQueryResponse response = restClient.post()
+                    .uri("/api/ai/query")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
-                    .body(ParsedIntentDto.class);
-            if (response == null || response.viewMode() == null || response.explanation() == null) {
-                throw new RestClientException("Incomplete parse-intent response from FastAPI service");
+                    .body(TeammateQueryResponse.class);
+            if (response == null) {
+                throw new RestClientException("Empty response from FastAPI /api/ai/query");
             }
-            int boundedDegree = Math.max(1, Math.min(3, response.degree() <= 0 ? 2 : response.degree()));
-            return new ParsedIntentDto(
-                    response.nrcNumber(),
-                    response.uidNumber(),
-                    response.serialNumber(),
-                    boundedDegree,
-                    response.viewMode(),
-                    response.explanation(),
-                    response.confidence(),
-                    AiStatus.FASTAPI_AI_CONNECTED
-            );
+            return mapTeammateResponse(prompt, response);
         } catch (RestClientException ex) {
-            log.warn("FastAPI /ai/v1/parse-intent unavailable ({}); falling back to local rule engine [DEGRADED].",
+            log.warn("FastAPI /api/ai/query unavailable ({}); falling back to local rule engine [DEGRADED].",
                     ex.getClass().getSimpleName());
             ParsedIntentDto fallback = fallbackClient.parseIntent(prompt);
             return new ParsedIntentDto(
@@ -72,6 +69,120 @@ public class FastApiHttpAiClient implements AiClientPort {
                     AiStatus.DEGRADED
             );
         }
+    }
+
+    private ParsedIntentDto mapTeammateResponse(String originalPrompt, TeammateQueryResponse response) {
+        String nrcNumber = null;
+        String uidNumber = null;
+        String serialNumber = null;
+
+        String targetType = normalize(response.targetType());
+        String targetValue = clean(response.targetValue());
+
+        if (targetValue != null) {
+            switch (targetType) {
+                case "household", "hh", "serial", "serial_number" -> serialNumber = normalizeHouseholdSerial(targetValue);
+                case "nrc", "nrc_number" -> nrcNumber = targetValue.replace(" ", "");
+                case "uid", "uid_number" -> uidNumber = targetValue.replace(" ", "");
+                case "citizen", "person", "member" -> {
+                    if (targetValue.contains("/")) {
+                        nrcNumber = targetValue.replace(" ", "");
+                    } else if (targetValue.toUpperCase(Locale.ROOT).startsWith("UID")) {
+                        uidNumber = targetValue.replace(" ", "");
+                    }
+                }
+                default -> {
+                    if (targetValue.toUpperCase(Locale.ROOT).startsWith("HH-")) {
+                        serialNumber = normalizeHouseholdSerial(targetValue);
+                    } else if (targetValue.contains("/")) {
+                        nrcNumber = targetValue.replace(" ", "");
+                    } else if (targetValue.matches("\\d+")) {
+                        serialNumber = normalizeHouseholdSerial(targetValue);
+                    }
+                }
+            }
+        }
+
+        // If FastAPI returned no usable target value, try deterministic regex fallback to keep query useful.
+        boolean needsClarification = clean(response.clarificationReason()) != null;
+        if (nrcNumber == null && uidNumber == null && serialNumber == null && !needsClarification) {
+            ParsedIntentDto local = fallbackClient.parseIntent(originalPrompt);
+            nrcNumber = local.nrcNumber();
+            uidNumber = local.uidNumber();
+            serialNumber = local.serialNumber();
+        }
+
+        ViewMode viewMode = resolveViewMode(response.displayFields());
+        int boundedDegree = response.degree() == null
+                ? 2
+                : Math.max(1, Math.min(3, response.degree()));
+
+        String explanation;
+        double confidence;
+        if (needsClarification) {
+            explanation = clean(response.clarificationReason());
+            confidence = 0.45;
+        } else {
+            String actionLabel = clean(response.action()) != null ? clean(response.action()) : "query";
+            String targetLabel = serialNumber != null
+                    ? serialNumber
+                    : (nrcNumber != null ? nrcNumber : (uidNumber != null ? uidNumber : "unspecified target"));
+            explanation = "Local AI parsed '" + actionLabel + "' for " + targetLabel
+                    + " (" + viewMode.name() + ", " + boundedDegree + "°).";
+            confidence = 0.92;
+        }
+
+        return new ParsedIntentDto(
+                nrcNumber,
+                uidNumber,
+                serialNumber,
+                boundedDegree,
+                viewMode,
+                explanation,
+                confidence,
+                AiStatus.FASTAPI_AI_CONNECTED
+        );
+    }
+
+    private ViewMode resolveViewMode(List<String> displayFields) {
+        if (displayFields == null || displayFields.isEmpty()) {
+            return ViewMode.STANDARD;
+        }
+        for (String field : displayFields) {
+            String norm = normalize(field);
+            if (norm.contains("profession") || norm.contains("occupation") || norm.contains("job")) {
+                return ViewMode.PROFESSION;
+            }
+            if (norm.contains("origin_city") || norm.contains("origin") || norm.contains("hometown")) {
+                return ViewMode.ORIGIN_CITY;
+            }
+            if (norm.contains("city") || norm.contains("current_city") || norm.contains("town") || norm.contains("location")) {
+                return ViewMode.CITY;
+            }
+        }
+        return ViewMode.STANDARD;
+    }
+
+    private String normalizeHouseholdSerial(String raw) {
+        String trimmed = raw.trim().toUpperCase(Locale.ROOT);
+        if (trimmed.startsWith("HH-")) {
+            return trimmed;
+        }
+        if (trimmed.startsWith("HH") && trimmed.length() > 2 && Character.isDigit(trimmed.charAt(2))) {
+            return "HH-" + trimmed.substring(2);
+        }
+        if (trimmed.matches("\\d+")) {
+            return "HH-" + trimmed;
+        }
+        return trimmed;
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String clean(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     @Override
@@ -115,9 +226,21 @@ public class FastApiHttpAiClient implements AiClientPort {
         }
     }
 
-    private record ParseIntentWireRequest(String prompt, int defaultDegree, ViewMode defaultViewMode) {
+    private record TeammateQueryRequest(String query) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TeammateQueryResponse(
+            String action,
+            @JsonProperty("target_type") String targetType,
+            @JsonProperty("target_value") String targetValue,
+            Integer degree,
+            @JsonProperty("display_fields") List<String> displayFields,
+            @JsonProperty("clarification_reason") String clarificationReason
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private record FastApiCrossCheckResponse(
             int riskScore,
             Severity severity,

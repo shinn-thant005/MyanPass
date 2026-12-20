@@ -6,12 +6,14 @@ C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\config\AiPr
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\config\WebCorsConfig.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\CitizenManagementController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\CitizenRelationsController.java
+C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\DocumentExtractionController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\HouseholdManagementController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\HouseholdTreeController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\NaturalLanguageQueryController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\controller\VerificationController.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\AiStatus.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\AuditLog.java
+C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\DocumentType.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\EdgeType.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\Household.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\domain\HouseholdMember.java
@@ -36,6 +38,7 @@ C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\CrossCh
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\CrossCheckRequestDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\CrossCheckResponseDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\DivorceRequestDto.java
+C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\DocumentExtractionResponseDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\GraphEdgeDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\GraphResponseDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\HouseholdCreatedResponseDto.java
@@ -72,6 +75,7 @@ C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\repository\
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\repository\VerificationHistoryRepository.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\AuditService.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\CitizenManagementService.java
+C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\DocumentExtractionService.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\HouseholdGraphService.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\HouseholdManagementService.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\service\NaturalLanguageQueryService.java

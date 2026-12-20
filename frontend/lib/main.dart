@@ -100,9 +100,8 @@ class MyanPassApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => WorkstationController(MyanPassApiClient())..initialize(),
         ),
-        // TODO: Swap MockScanService for HttpScanService when local vision FastAPI is ready.
         Provider<ScanService>(
-          create: (_) => const MockScanService(),
+          create: (_) => HttpScanService(),
         ),
       ],
       child: Consumer<WorkstationController>(

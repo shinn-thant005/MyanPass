@@ -19,19 +19,42 @@ services:
       retries: 10
       start_period: 10s
 
-  # Reserved placeholder for the upcoming Python FastAPI + local LLM microservice.
-  # Enable once ./ai-service is implemented:
-  #   docker compose --profile ai up -d
-  # Then set APP_AI_MODE=http and APP_AI_BASE_URL=http://localhost:8000 in Spring Boot.
-  #
-  # fastapi-ai:
-  #   profiles: ["ai"]
-  #   build: ./ai-service
-  #   container_name: myanpass-fastapi-ai
-  #   ports:
-  #     - "8000:8000"
-  #   environment:
-  #     MODEL_NAME: local-llm-placeholder
+  ai-service:
+    build: ./ai-service
+    container_name: myanpass-ai-service
+    restart: unless-stopped
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_TEXT_MODEL: ${OLLAMA_TEXT_MODEL:-qwen3:8b}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen2.5vl:7b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
+      AI_FALLBACK_MODE: ${AI_FALLBACK_MODE:-mock}
+
+  backend:
+    build: ./backend
+    container_name: myanpass-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-myanpass}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-myanpass}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-myanpass_dev_pass}
+      APP_AI_MODE: ${APP_AI_MODE:-http}
+      APP_AI_BASE_URL: ${APP_AI_FASTAPI_BASE_URL:-http://ai-service:8000}
+      APP_AI_FASTAPI_BASE_URL: ${APP_AI_FASTAPI_BASE_URL:-http://ai-service:8000}
+      APP_AI_TIMEOUT_MS: ${APP_AI_TIMEOUT_MS:-5000}
+      APP_AI_EXTRACT_TIMEOUT_MS: ${APP_AI_EXTRACT_TIMEOUT_MS:-120000}
+      APP_AI_SERVICE_KEY: ${APP_AI_SERVICE_KEY:-}
 
 volumes:
   myanpass_pgdata:

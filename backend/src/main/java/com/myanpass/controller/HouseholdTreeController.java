@@ -72,7 +72,7 @@ public class HouseholdTreeController {
                 "UP",
                 aiProperties.mode(),
                 defaultStatus,
-                aiProperties.baseUrl(),
+                aiProperties.effectiveFastApiBaseUrl(),
                 householdRepository.count(),
                 memberRepository.count()
         );
