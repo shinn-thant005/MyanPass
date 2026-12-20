@@ -33,7 +33,7 @@ class WorkstationScreen extends StatelessWidget {
                 actions: [
                   TextButton(
                     onPressed: controller.clearError,
-                    child: const Text('Dismiss'),
+                    child: const Text('ပိတ်မည်'),
                   ),
                 ],
               ),
@@ -60,7 +60,7 @@ class WorkstationScreen extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Dismiss AI banner',
+                      tooltip: 'AI သတင်းစကား ပိတ်မည်',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(Icons.close_rounded, size: 16, color: palette.aiBannerFg),
                       onPressed: controller.dismissAiBanner,

@@ -208,7 +208,8 @@ public class VerificationService {
             if (householdSerial != null) {
                 lead = subgraph.nodes().stream()
                         .filter(n -> householdSerial.equalsIgnoreCase(n.serialNumber())
-                                && "Head".equalsIgnoreCase(n.relationshipToHead()))
+                                && ("Head".equalsIgnoreCase(n.relationshipToHead())
+                                    || "အိမ်ထောင်ဦးစီး".equals(n.relationshipToHead())))
                         .findFirst()
                         .orElse(null);
             }

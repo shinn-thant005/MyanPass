@@ -23,21 +23,21 @@ class AiStatusBadge extends StatelessWidget {
           isDark ? const Color(0xFFC7D2FE) : const Color(0xFF3730A3),
           isDark ? const Color(0xFF4338CA) : const Color(0xFFC7D2FE),
           Icons.rule_folder_outlined,
-          'Deterministic Java rule engine active (app.ai.mode=mock).',
+          'စည်းမျဉ်းအခြေခံ Java အင်ဂျင် အလုပ်လုပ်နေပါသည် (app.ai.mode=mock)။',
         ),
       AiStatus.fastApiConnected => (
           isDark ? const Color(0xFF0D2F27) : const Color(0xFFECFDF5),
           isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
           isDark ? const Color(0xFF059669) : const Color(0xFFA7F3D0),
           Icons.auto_awesome,
-          'Connected to Python FastAPI + local LLM microservice.',
+          'Python FastAPI + ဒေသတွင်း LLM စနစ်နှင့် ချိတ်ဆက်ပြီးဖြစ်ပါသည်။',
         ),
       AiStatus.degraded => (
           isDark ? const Color(0xFF3B2A10) : const Color(0xFFFFFBEB),
           isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
           isDark ? const Color(0xFFB45309) : const Color(0xFFFCD34D),
           Icons.warning_amber_rounded,
-          'FastAPI unreachable or timed out (>5s). Using local rule fallback.',
+          'FastAPI သို့ ချိတ်ဆက်၍ မရပါ သို့မဟုတ် အချိန်ကျော်လွန်နေပါသည်။ အရန်စည်းမျဉ်းအင်ဂျင်ကို အသုံးပြုထားပါသည်။',
         ),
     };
 

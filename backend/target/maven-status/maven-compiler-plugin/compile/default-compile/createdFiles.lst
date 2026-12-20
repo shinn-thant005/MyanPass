@@ -7,6 +7,7 @@ com\myanpass\domain\RelationDirection.class
 com\myanpass\ai\FastApiHttpAiClient$TeammateQueryResponse.class
 com\myanpass\dto\LinkRelationRequestDto.class
 com\myanpass\controller\NaturalLanguageQueryController.class
+com\myanpass\ai\IdentifierNormalizer.class
 com\myanpass\domain\HouseholdMembershipHistory.class
 com\myanpass\exception\ResourceNotFoundException.class
 com\myanpass\service\VerificationService$1.class

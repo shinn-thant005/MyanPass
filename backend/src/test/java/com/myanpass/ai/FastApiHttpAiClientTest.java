@@ -149,4 +149,58 @@ class FastApiHttpAiClientTest {
         assertThat(result.severity()).isEqualTo(Severity.LOW);
         server.verify();
     }
+
+    @Test
+    void parseIntent_normalizesNaingNrcAndPreservesActionAndDisplayFields() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {
+                          "action": "cross_check",
+                          "target_type": "nrc",
+                          "target_value": "12 / TaMaNa (Naing) 142856",
+                          "degree": 3,
+                          "display_fields": ["city", "origin_city"],
+                          "clarification_reason": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("Cross-check 12 / TaMaNa (Naing) 142856");
+
+        assertThat(result.nrcNumber()).isEqualTo("12/TaMaNa(N)142856");
+        assertThat(result.action()).isEqualTo("cross_check");
+        assertThat(result.displayFields()).containsExactly("city", "origin_city");
+        assertThat(result.viewMode()).isEqualTo(ViewMode.CITY);
+        assertThat(result.degree()).isEqualTo(3);
+        server.verify();
+    }
+
+    @Test
+    void parseIntent_normalizesMyanmarDigitHouseholdSerial() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {
+                          "action": "family_tree",
+                          "target_type": "household",
+                          "target_value": "၁၀၁",
+                          "degree": 2,
+                          "display_fields": [],
+                          "clarification_reason": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("အိမ်ထောင်စုအမှတ် ၁၀၁ ပြပါ");
+
+        assertThat(result.serialNumber()).isEqualTo("HH-101");
+        assertThat(result.action()).isEqualTo("family_tree");
+        assertThat(result.displayFields()).isEmpty();
+        server.verify();
+    }
 }

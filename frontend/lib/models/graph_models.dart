@@ -119,15 +119,15 @@ class HouseholdHeader {
 
   String get formattedAddress {
     final parts = <String>[
-      if (houseNo != null && houseNo!.isNotEmpty) 'No. $houseNo',
-      if (buildingNo != null && buildingNo!.isNotEmpty) 'Bldg $buildingNo',
-      if (floorNo != null && floorNo!.isNotEmpty) 'Fl $floorNo',
-      if (roomNo != null && roomNo!.isNotEmpty) 'Rm $roomNo',
+      if (houseNo != null && houseNo!.isNotEmpty) 'အိမ်အမှတ် $houseNo',
+      if (buildingNo != null && buildingNo!.isNotEmpty) 'အဆောက်အဦ $buildingNo',
+      if (floorNo != null && floorNo!.isNotEmpty) 'အလွှာ $floorNo',
+      if (roomNo != null && roomNo!.isNotEmpty) 'အခန်း $roomNo',
       if (street != null && street!.isNotEmpty) street!,
-      if (ward != null && ward!.isNotEmpty) '$ward Ward',
+      if (ward != null && ward!.isNotEmpty) '$ward ရပ်ကွက်',
       if (village != null && village!.isNotEmpty) village!,
       if (villageTract != null && villageTract!.isNotEmpty) villageTract!,
-      if (township != null && township!.isNotEmpty) '$township Tsp',
+      if (township != null && township!.isNotEmpty) '$township မြို့နယ်',
       if (stateDivision != null && stateDivision!.isNotEmpty) stateDivision!,
     ];
     return parts.isEmpty ? '—' : parts.join(', ');
@@ -250,7 +250,7 @@ class MemberNode {
 
   String get compactAgeText {
     if (ageDisplay != null && ageDisplay!.trim().isNotEmpty) return ageDisplay!.trim();
-    return effectiveDeceased ? 'Deceased' : 'Age —';
+    return effectiveDeceased ? 'ကွယ်လွန်' : 'အသက် —';
   }
 
   String get compactLifespanOrAge {
@@ -262,10 +262,10 @@ class MemberNode {
         : null;
     if (effectiveDeceased) {
       if (birthYear != null && deathYear != null) {
-        return age != null ? '$birthYear–$deathYear · Age $age' : '$birthYear–$deathYear';
+        return age != null ? '$birthYear–$deathYear · အသက် $age' : '$birthYear–$deathYear';
       }
-      if (birthYear != null) return 'Deceased · b. $birthYear';
-      return 'Deceased';
+      if (birthYear != null) return 'ကွယ်လွန် · မွေးနှစ် $birthYear';
+      return 'ကွယ်လွန်';
     }
     return compactAgeText;
   }
@@ -284,34 +284,37 @@ class MemberNode {
   String projectedPrimaryLabel(ViewMode mode) {
     switch (mode) {
       case ViewMode.standard:
-        return fullNameEn.trim().isNotEmpty ? fullNameEn.trim() : 'Unnamed Citizen';
+        if (fullNameMm != null && fullNameMm!.trim().isNotEmpty) {
+          return fullNameMm!.trim();
+        }
+        return fullNameEn.trim().isNotEmpty ? fullNameEn.trim() : 'အမည်မသိ နိုင်ငံသား';
       case ViewMode.profession:
         return (occupation != null && occupation!.trim().isNotEmpty)
             ? occupation!.trim()
-            : 'Unlisted Occupation';
+            : 'အလုပ်အကိုင် မဖော်ပြ';
       case ViewMode.city:
         return (currentCity != null && currentCity!.trim().isNotEmpty)
             ? currentCity!.trim()
-            : 'Unknown City';
+            : 'နေထိုင်ရာမြို့ မသိရှိ';
       case ViewMode.originCity:
         return (originCity != null && originCity!.trim().isNotEmpty)
             ? originCity!.trim()
-            : 'Unknown Origin';
+            : 'ဇာတိမြို့ မသိရှိ';
     }
   }
 
   String projectedSecondaryLabel(ViewMode mode) {
     switch (mode) {
       case ViewMode.standard:
-        return (fullNameMm != null && fullNameMm!.trim().isNotEmpty)
-            ? fullNameMm!.trim()
+        return fullNameEn.trim().isNotEmpty
+            ? fullNameEn.trim()
             : relationshipToHead;
       case ViewMode.profession:
       case ViewMode.city:
       case ViewMode.originCity:
-        return fullNameEn.trim().isNotEmpty
-            ? fullNameEn.trim()
-            : (fullNameMm ?? relationshipToHead);
+        return (fullNameMm != null && fullNameMm!.trim().isNotEmpty)
+            ? fullNameMm!.trim()
+            : (fullNameEn.trim().isNotEmpty ? fullNameEn.trim() : relationshipToHead);
     }
   }
 
@@ -684,7 +687,7 @@ class MemberLookupItem {
       if (nrcNumber != null && nrcNumber!.isNotEmpty) nrcNumber!,
       if (serialNumber != null && serialNumber!.isNotEmpty) serialNumber!,
       if (township != null && township!.isNotEmpty) township!,
-      if (householdId == null) 'Unassigned',
+      if (householdId == null) 'အိမ်ထောင်စု မသတ်မှတ်ရသေး',
     ];
     return parts.join(' · ');
   }

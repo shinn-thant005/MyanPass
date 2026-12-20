@@ -144,7 +144,7 @@ class _TopToolbarState extends State<TopToolbar> {
                     ),
                     if (_structuredController.text.isNotEmpty)
                       IconButton(
-                        tooltip: 'Clear input',
+                        tooltip: 'စာသား ရှင်းလင်းမည်',
                         visualDensity: VisualDensity.compact,
                         icon: Icon(Icons.close_rounded, size: 15, color: palette.textMuted),
                         onPressed: () => setState(() => _structuredController.clear()),
@@ -157,7 +157,7 @@ class _TopToolbarState extends State<TopToolbar> {
                         padding: const EdgeInsets.symmetric(horizontal: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                       ),
-                      child: const Text('Search', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      child: const Text('ရှာဖွေရန်', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -165,7 +165,7 @@ class _TopToolbarState extends State<TopToolbar> {
 
               // 2. Compact + Add dropdown menu
               PopupMenuButton<String>(
-                tooltip: 'Add Person or Household',
+                tooltip: 'နိုင်ငံသား သို့မဟုတ် အိမ်ထောင်စု ထည့်မည်',
                 color: palette.surface,
                 onSelected: (choice) {
                   if (choice == 'person') {
@@ -181,7 +181,7 @@ class _TopToolbarState extends State<TopToolbar> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.person_add_alt_1_outlined, size: 18, color: palette.accent),
-                      title: Text('New Person', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
+                      title: Text('နိုင်ငံသားအသစ်', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
                     ),
                   ),
                   PopupMenuItem<String>(
@@ -190,7 +190,7 @@ class _TopToolbarState extends State<TopToolbar> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.add_home_work_outlined, size: 18, color: palette.accent),
-                      title: Text('New Household', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
+                      title: Text('အိမ်ထောင်စုအသစ်', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
                     ),
                   ),
                 ],
@@ -207,7 +207,7 @@ class _TopToolbarState extends State<TopToolbar> {
                       Icon(Icons.add_rounded, size: 16, color: Colors.white),
                       SizedBox(width: 4),
                       Text(
-                        'Add',
+                        'ထည့်မည်',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
                     ],
@@ -240,7 +240,7 @@ class _TopToolbarState extends State<TopToolbar> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Ask AI...',
+                        'AI မေးရန်...',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -313,7 +313,7 @@ class _TopToolbarState extends State<TopToolbar> {
               // Show History toggle chip (default OFF)
               FilterChip(
                 label: Text(
-                  'Show History',
+                  'မှတ်တမ်းဟောင်း ပြမည်',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -334,19 +334,19 @@ class _TopToolbarState extends State<TopToolbar> {
               ),
 
               IconButton(
-                tooltip: controller.displayMode == CanvasDisplayMode.genogram ? 'Tidy Tree' : 'Reset Layout',
+                tooltip: controller.displayMode == CanvasDisplayMode.genogram ? 'အစီအစဉ်တကျ ညှိမည်' : 'အပြင်အဆင် ပြန်လည်စီမည်',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.auto_fix_high_outlined, size: 19, color: palette.textSecondary),
                 onPressed: controller.hasNodes ? controller.resetLayout : null,
               ),
               IconButton(
-                tooltip: 'Clear Canvas',
+                tooltip: 'ဇယား ရှင်းလင်းမည်',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.layers_clear_outlined, size: 19, color: palette.textSecondary),
                 onPressed: controller.hasNodes ? controller.clearCanvas : null,
               ),
               IconButton(
-                tooltip: controller.isDrawerOpen ? 'Hide Inspector' : 'Show Inspector',
+                tooltip: controller.isDrawerOpen ? 'အသေးစိတ်အကွက် ပိတ်မည်' : 'အသေးစိတ်အကွက် ဖွင့်မည်',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   controller.isDrawerOpen ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
@@ -358,7 +358,7 @@ class _TopToolbarState extends State<TopToolbar> {
 
               // Light / Dark theme toggle
               IconButton(
-                tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                tooltip: isDark ? 'အလင်းရောင်မုဒ်သို့ ပြောင်းမည်' : 'အမှောင်မုဒ်သို့ ပြောင်းမည်',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
@@ -402,7 +402,7 @@ class _TopToolbarState extends State<TopToolbar> {
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 hintText:
-                                    'Ask AI in English or Burmese (e.g. "Show profession hierarchy for HH-101")',
+                                    'မြန်မာ သို့မဟုတ် အင်္ဂလိပ်ဘာသာဖြင့် AI မေးမြန်းပါ (ဥပမာ - "Show profession hierarchy for HH-101")',
                                 hintStyle: TextStyle(fontSize: 12, color: palette.aiBannerFg.withAlpha(185)),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
                               ),
@@ -418,7 +418,7 @@ class _TopToolbarState extends State<TopToolbar> {
                               visualDensity: VisualDensity.compact,
                               foregroundColor: palette.aiBannerFg,
                             ),
-                            child: const Text('Example', style: TextStyle(fontSize: 11.5)),
+                            child: const Text('ဥပမာ', style: TextStyle(fontSize: 11.5)),
                           ),
                           const SizedBox(width: 4),
                           FilledButton(
@@ -430,7 +430,7 @@ class _TopToolbarState extends State<TopToolbar> {
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                             ),
-                            child: const Text('Ask', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            child: const Text('မေးမည်', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ),

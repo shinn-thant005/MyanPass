@@ -49,6 +49,7 @@ class WorkstationController extends ChangeNotifier {
   CanvasDisplayMode displayMode = CanvasDisplayMode.genogram;
   ThemeMode themeMode = ThemeMode.light;
   AppSection activeSection = AppSection.aiChat;
+  bool isNavCollapsed = false;
   final List<ChatEntry> chatEntries = [];
 
   bool isDrawerOpen = false;
@@ -60,6 +61,11 @@ class WorkstationController extends ChangeNotifier {
   void setActiveSection(AppSection section) {
     if (activeSection == section) return;
     activeSection = section;
+    notifyListeners();
+  }
+
+  void toggleNavCollapsed() {
+    isNavCollapsed = !isNavCollapsed;
     notifyListeners();
   }
 
@@ -206,7 +212,7 @@ class WorkstationController extends ChangeNotifier {
     if (_nodesById.isNotEmpty) {
       lastCenterTarget = _computeCentroid();
       centerRequestId++;
-      infoMessage = 'Centered on active lineage graph.';
+      infoMessage = 'လက်ရှိ ဆက်စပ်မှုပြဇယား၏ အလယ်ဗဟိုသို့ ညှိပြီးပါပြီ။';
       notifyListeners();
     }
   }
@@ -215,7 +221,8 @@ class WorkstationController extends ChangeNotifier {
   String householdOptionLabel(HouseholdSummary hh) {
     for (final node in _nodesById.values) {
       if (node.householdId == hh.id &&
-          node.relationshipToHead.toLowerCase() == 'head' &&
+          (node.relationshipToHead.toLowerCase() == 'head' ||
+                node.relationshipToHead == 'အိမ်ထောင်ဦးစီး') &&
           node.fullNameEn.trim().isNotEmpty) {
         return '${hh.serialNumber} · ${node.fullNameEn}';
       }
@@ -428,8 +435,8 @@ class WorkstationController extends ChangeNotifier {
         selectedNode = updated;
       }
       infoMessage = isDeceased
-          ? 'Marked ${updated.fullNameEn} as Deceased.'
-          : 'Restored ${updated.fullNameEn} to Alive.';
+          ? '${updated.fullNameEn} အား ကွယ်လွန်သူအဖြစ် မှတ်သားပြီးပါပြီ။'
+          : '${updated.fullNameEn} အား အသက်ရှင်လျက် အခြေအနေသို့ ပြန်လည်ပြောင်းလဲပြီးပါပြီ။';
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -490,21 +497,21 @@ class WorkstationController extends ChangeNotifier {
         if (node.motherId != null) node.motherId!,
       ];
       if (parentIds.isEmpty) {
-        return (false, 'No recorded parents');
+        return (false, 'မိဘမှတ်တမ်း မရှိပါ');
       }
       if (parentIds.every(_nodesById.containsKey)) {
-        return (false, 'Parents already on canvas');
+        return (false, 'မိဘများကို ဇယားပေါ်တွင် ပြသထားပြီးဖြစ်ပါသည်');
       }
       if (_exhaustedDirections[node.id]?.contains(RelationDirection.up) ?? false) {
-        return (false, 'No additional parents');
+        return (false, 'ထပ်တိုး မိဘမှတ်တမ်း မရှိပါ');
       }
-      return (true, 'Expand parents');
+      return (true, 'မိဘများကို တိုးချဲ့ကြည့်မည်');
     }
 
     if (_exhaustedDirections[node.id]?.contains(direction) ?? false) {
-      return (false, 'No additional ${direction.tooltip.toLowerCase()}');
+      return (false, 'ထပ်တိုး ${direction.tooltip} မရှိပါ');
     }
-    return (true, 'Expand ${direction.tooltip.toLowerCase()}');
+    return (true, '${direction.tooltip} ကို တိုးချဲ့ကြည့်မည်');
   }
 
   Future<void> initialize() async {
@@ -553,8 +560,8 @@ class WorkstationController extends ChangeNotifier {
     final value = rawInput.trim();
     if (value.isEmpty) {
       errorMessage = lookupType == LookupType.nrc
-          ? 'Enter a citizen NRC (e.g. 12/TaMaNa(N)142856).'
-          : 'Enter a household serial number (e.g. HH-101).';
+          ? 'နိုင်ငံသား မှတ်ပုံတင်အမှတ် ထည့်သွင်းပါ (ဥပမာ - 12/TaMaNa(N)142856)။'
+          : 'အိမ်ထောင်စု အမှတ်စဉ် ထည့်သွင်းပါ (ဥပမာ - HH-101)။';
       notifyListeners();
       return;
     }
@@ -591,8 +598,8 @@ class WorkstationController extends ChangeNotifier {
       _replaceCanvasWith(fetched.nodes, fetched.edges);
       isDrawerOpen = false;
       infoMessage = isNrc
-          ? 'Dropped 1 citizen node. Click to inspect/edit or drag its port dot to link.'
-          : 'Loaded ${fetched.nodes.length} member(s) for $normalized.';
+          ? 'နိုင်ငံသား ၁ ဦးကို ဇယားပေါ် ထည့်သွင်းပြီးပါပြီ။ အသေးစိတ်ကြည့်ရန်/ပြင်ဆင်ရန် နှိပ်ပါ သို့မဟုတ် အစက်လေးမှ ဆွဲ၍ ချိတ်ဆက်ပါ။'
+          : '$normalized အတွက် အိမ်ထောင်စုဝင် ${fetched.nodes.length} ဦး ဖွင့်ပြီးပါပြီ။';
     } catch (e) {
       errorMessage = e.toString();
     } finally {
@@ -605,7 +612,7 @@ class WorkstationController extends ChangeNotifier {
   Future<void> runNaturalLanguageQuery(String prompt) async {
     final cleanPrompt = prompt.trim();
     if (cleanPrompt.isEmpty) {
-      errorMessage = 'Enter a plain English or Burmese prompt for AI search.';
+      errorMessage = 'AI ဖြင့် ရှာဖွေရန် မြန်မာ သို့မဟုတ် အင်္ဂလိပ်ဘာသာဖြင့် မေးခွန်းရိုက်ထည့်ပါ။';
       notifyListeners();
       return;
     }
@@ -639,7 +646,7 @@ class WorkstationController extends ChangeNotifier {
           ? '${result.explanation}\n${result.filterSummary!}'
           : (result.explanation.isNotEmpty
               ? result.explanation
-              : 'Loaded ${result.graph.nodes.length} citizen record(s).');
+              : 'နိုင်ငံသားမှတ်တမ်း ${result.graph.nodes.length} ဦး ဖွင့်ပြီးပါပြီ။');
       chatEntries.add(
         ChatEntry(
           isUser: false,
@@ -687,7 +694,7 @@ class WorkstationController extends ChangeNotifier {
         isDrawerOpen = true;
         activeDrawerTab = 0;
       }
-      infoMessage = 'Created ${created.fullNameEn}${created.nrcNumber == null ? ' (no NRC)' : ''}.';
+      infoMessage = '${created.fullNameEn}${created.nrcNumber == null ? ' (မှတ်ပုံတင်မရှိသေး)' : ''} အား ဖန်တီးပြီးပါပြီ။';
       await refreshHouseholds();
       return created;
     } catch (e) {
@@ -711,7 +718,7 @@ class WorkstationController extends ChangeNotifier {
         selectedNode = updated;
       }
       _rebuildEdges();
-      infoMessage = 'Updated ${updated.fullNameEn}.';
+      infoMessage = '${updated.fullNameEn} အား ပြင်ဆင်ပြီးပါပြီ။';
       await refreshHouseholds();
       return updated;
     } catch (e) {
@@ -756,7 +763,7 @@ class WorkstationController extends ChangeNotifier {
         activeDrawerTab = 0;
       }
       final label = created.household.serialNumber ?? 'HH#${created.household.id}';
-      infoMessage = 'Created household $label (${created.members.length} member(s)).';
+      infoMessage = 'အိမ်ထောင်စု $label (အိမ်ထောင်စုဝင် ${created.members.length} ဦး) ဖန်တီးပြီးပါပြီ။';
       await refreshHouseholds();
       return created;
     } catch (e) {
@@ -789,7 +796,7 @@ class WorkstationController extends ChangeNotifier {
         _emptyHouseholds[householdId] = updated;
       }
       selectedHousehold = updated;
-      infoMessage = 'Updated household ${updated.serialNumber ?? 'HH#$householdId'}.';
+      infoMessage = 'အိမ်ထောင်စု ${updated.serialNumber ?? 'HH#$householdId'} အား ပြင်ဆင်ပြီးပါပြီ။';
       await refreshHouseholds();
       return updated;
     } catch (e) {
@@ -859,7 +866,7 @@ class WorkstationController extends ChangeNotifier {
       _exhaustedDirections.remove(targetMemberId);
       _rebuildEdges();
       final srcName = _nodesById[sourceMemberId]?.fullNameEn ?? '#$sourceMemberId';
-      infoMessage = 'Linked $srcName as ${relationType.label} of ${updatedTarget.fullNameEn}.';
+      infoMessage = '$srcName အား ${updatedTarget.fullNameEn} ၏ ${relationType.label} အဖြစ် ချိတ်ဆက်ပြီးပါပြီ။';
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -878,7 +885,7 @@ class WorkstationController extends ChangeNotifier {
       _ => (null, null),
     };
     if (memberId == null || relType == null) {
-      errorMessage = 'Only Father, Mother, and Spouse links can be unlinked.';
+      errorMessage = 'ဖခင်၊ မိခင်နှင့် အိမ်ထောင်ဖက် ချိတ်ဆက်မှုများကိုသာ ဖြုတ်သိမ်းနိုင်ပါသည်။';
       notifyListeners();
       return false;
     }
@@ -903,7 +910,7 @@ class WorkstationController extends ChangeNotifier {
       _exhaustedDirections.remove(edge.sourceId);
       _exhaustedDirections.remove(edge.targetId);
       _rebuildEdges();
-      infoMessage = 'Unlinked ${relType.label} relation.';
+      infoMessage = '${relType.label} ချိတ်ဆက်မှုကို ဖြုတ်သိမ်းပြီးပါပြီ။';
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -959,7 +966,7 @@ class WorkstationController extends ChangeNotifier {
       if (showHistory) {
         await _fetchHistoryForCanvasNodes();
       }
-      infoMessage = 'Moved ${updated.fullNameEn} to ${updated.serialNumber ?? 'HH#$targetHouseholdId'} as ${updated.relationshipToHead}.';
+      infoMessage = '${updated.fullNameEn} အား ${updated.serialNumber ?? 'HH#$targetHouseholdId'} သို့ ${updated.relationshipToHead} အဖြစ် ပြောင်းရွှေ့ပြီးပါပြီ။';
       await refreshHouseholds();
       return true;
     } catch (e) {
@@ -1005,7 +1012,7 @@ class WorkstationController extends ChangeNotifier {
       if (showHistory) {
         await _fetchHistoryForCanvasNodes();
       }
-      infoMessage = 'Marked as divorced. Children lineage links preserved.';
+      infoMessage = 'ကွာရှင်းပြီးအဖြစ် မှတ်သားပြီးပါပြီ။ သားသမီးများနှင့် မိဘချိတ်ဆက်မှုများ မပျက်စီးဘဲ ဆက်လက်တည်ရှိနေပါသည်။';
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -1065,7 +1072,7 @@ class WorkstationController extends ChangeNotifier {
       _emptyHouseholdPositions.remove(householdId);
       _dropNodesOntoCanvas(fetched.nodes);
       _mergeHistoricalEdges(fetched.edges);
-      infoMessage = 'Loaded previous household $serialNumber onto canvas.';
+      infoMessage = 'ယခင်အိမ်ထောင်စု $serialNumber ကို ဇယားပေါ် ဖွင့်ပြီးပါပြီ။';
     } catch (e) {
       errorMessage = e.toString();
     } finally {
@@ -1222,7 +1229,7 @@ class WorkstationController extends ChangeNotifier {
 
       if (newNodes.isEmpty) {
         _exhaustedDirections.putIfAbsent(nodeId, () => <RelationDirection>{}).add(direction);
-        infoMessage = 'No new ${direction.tooltip.toLowerCase()} to add for ${anchor.fullNameEn}.';
+        infoMessage = '${anchor.fullNameEn} အတွက် ထပ်တိုး ${direction.tooltip} မရှိပါ။';
       } else {
         final occupied = _nodePositions.values
             .map((pos) => Rect.fromLTWH(pos.dx, pos.dy, TreeLayoutMetrics.nodeWidth, TreeLayoutMetrics.nodeHeight))
@@ -1239,7 +1246,7 @@ class WorkstationController extends ChangeNotifier {
         }
         _exhaustedDirections.putIfAbsent(nodeId, () => <RelationDirection>{}).add(direction);
         _rebuildEdges(extraEdges: fetched.edges);
-        infoMessage = 'Added ${newNodes.length} ${direction.tooltip.toLowerCase()} node(s).';
+        infoMessage = '${direction.tooltip} ${newNodes.length} ဦး ထပ်မံထည့်သွင်းပြီးပါပြီ။';
       }
     } catch (e) {
       errorMessage = e.toString();
@@ -1387,7 +1394,9 @@ class WorkstationController extends ChangeNotifier {
       ..addAll(recomputed);
     lastCenterTarget = _computeCentroid();
     centerRequestId++;
-    infoMessage = displayMode == CanvasDisplayMode.genogram ? 'Tidy tree applied.' : 'Layout reset.';
+    infoMessage = displayMode == CanvasDisplayMode.genogram
+        ? 'မျိုးဆက်ပြပုံ အစီအစဉ်တကျ ညှိပြီးပါပြီ။'
+        : 'အပြင်အဆင် ပြန်လည်စီစဉ်ပြီးပါပြီ။';
     notifyListeners();
   }
 
@@ -1446,7 +1455,7 @@ class WorkstationController extends ChangeNotifier {
     if ((targetNrc == null || targetNrc.isEmpty) &&
         (targetUid == null || targetUid.isEmpty) &&
         (targetSerial == null || targetSerial.isEmpty)) {
-      errorMessage = 'Add or select a citizen / household first before running cross-check.';
+      errorMessage = 'တိုက်ဆိုင်စစ်ဆေးမှု မစတင်မီ နိုင်ငံသား သို့မဟုတ် အိမ်ထောင်စုကို ဦးစွာရွေးချယ်ပါ။';
       notifyListeners();
       return;
     }
@@ -1685,17 +1694,17 @@ class WorkstationController extends ChangeNotifier {
       final father = member.fatherId != null ? _nodesById[member.fatherId!] : null;
       if (father != null) {
         final cross = father.householdId != member.householdId;
-        add(father.id, member.id, EdgeType.fatherOf, 'Father', cross);
+        add(father.id, member.id, EdgeType.fatherOf, 'ဖခင်', cross);
         kinshipConnected..add(father.id)..add(member.id);
-        if (cross) add(father.id, member.id, EdgeType.crossHouseholdLink, 'Cross-HH', true);
+        if (cross) add(father.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
       }
 
       final mother = member.motherId != null ? _nodesById[member.motherId!] : null;
       if (mother != null) {
         final cross = mother.householdId != member.householdId;
-        add(mother.id, member.id, EdgeType.motherOf, 'Mother', cross);
+        add(mother.id, member.id, EdgeType.motherOf, 'မိခင်', cross);
         kinshipConnected..add(mother.id)..add(member.id);
-        if (cross) add(mother.id, member.id, EdgeType.crossHouseholdLink, 'Cross-HH', true);
+        if (cross) add(mother.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
       }
 
       final spouse = member.spouseId != null ? _nodesById[member.spouseId!] : null;
@@ -1703,9 +1712,9 @@ class WorkstationController extends ChangeNotifier {
         final a = member.id < spouse.id ? member.id : spouse.id;
         final b = member.id < spouse.id ? spouse.id : member.id;
         final cross = spouse.householdId != member.householdId;
-        add(a, b, EdgeType.spouseOf, 'Spouse', cross);
+        add(a, b, EdgeType.spouseOf, 'အိမ်ထောင်ဖက်', cross);
         kinshipConnected..add(a)..add(b);
-        if (cross) add(a, b, EdgeType.crossHouseholdLink, 'Cross-HH', true);
+        if (cross) add(a, b, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
       }
     }
 
@@ -1719,13 +1728,13 @@ class WorkstationController extends ChangeNotifier {
     for (final hhMembers in byHh.values) {
       if (hhMembers.length < 2) continue;
       final anchor = hhMembers.firstWhere(
-        (m) => m.relationshipToHead.toLowerCase() == 'head',
+        (m) => m.relationshipToHead.toLowerCase() == 'head' || m.relationshipToHead == 'အိမ်ထောင်ဦးစီး',
         orElse: () => hhMembers.first,
       );
       for (final m in hhMembers) {
         if (m.id == anchor.id) continue;
         if (!kinshipConnected.contains(m.id)) {
-          add(anchor.id, m.id, EdgeType.sameHousehold, 'Same HH', false);
+          add(anchor.id, m.id, EdgeType.sameHousehold, 'တူညီအိမ်ထောင်စု', false);
         }
       }
     }
@@ -1742,7 +1751,7 @@ class WorkstationController extends ChangeNotifier {
         if (sharesParent) {
           final minId = a.id < b.id ? a.id : b.id;
           final maxId = a.id < b.id ? b.id : a.id;
-          add(minId, maxId, EdgeType.crossHouseholdLink, 'Transfer Match?', true);
+          add(minId, maxId, EdgeType.crossHouseholdLink, 'ပြောင်းရွှေ့မှု တူညီနိုင်ချေ?', true);
         }
       }
     }

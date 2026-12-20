@@ -37,6 +37,8 @@ public class MockRuleBasedAiClient implements AiClientPort {
     );
     private static final Pattern UID_PATTERN = Pattern.compile("\\b(EID-MM-\\d{4}-\\d{4,8})\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SERIAL_PATTERN = Pattern.compile("\\b(HH-\\d{2,6})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SLASH_SERIAL_PATTERN = Pattern.compile("\\b(\\d{1,2}/[A-Za-z]{2,6}-[0-9၀-၉]{3,10})\\b");
+    private static final Pattern MM_FORM66_SERIAL_PATTERN = Pattern.compile("([\\u1000-\\u109F]{2,6}\\s*-\\s*[0-9၀-၉]{4,10})");
     private static final Pattern MM_SERIAL_PATTERN = Pattern.compile("အိမ်ထောင်စုအမှတ်\\s*([0-9၀-၉]{2,6})");
     private static final Pattern QUOTED_PROFESSION_PATTERN = Pattern.compile(
             "(?:profession|occupation|job)\\s*(?:is|=|:)?\\s*['\"]([^'\"]+)['\"]",
@@ -60,9 +62,8 @@ public class MockRuleBasedAiClient implements AiClientPort {
     private static final Pattern DEGREE_2_PATTERN = Pattern.compile("\\b(2\\s*-?\\s*degree|degree\\s*2|two\\s+degree)\\b|2\\s*°", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEGREE_3_PATTERN = Pattern.compile("\\b(3\\s*-?\\s*degree|degree\\s*3|three\\s+degree|extended|full\\s+tree)\\b|3\\s*°", Pattern.CASE_INSENSITIVE);
 
-    private static final Set<String> HONORIFICS = Set.of(
-            "u", "daw", "maung", "mg", "ko", "ma", "saya", "sayama",
-            "salai", "mai", "nang", "sai", "ဦး", "ဒေါ်", "မောင်", "ကို", "မ"
+    private static final List<String> BURMESE_HONORIFIC_PREFIXES = List.of(
+            "ဆရာမ", "ဆရာ", "မောင်", "စိုင်း", "နန်း", "ဦး", "ဒေါ်", "ကို", "စော", "နော်", "မ"
     );
 
     private static final int MIN_PLAUSIBLE_PARENT_AGE_GAP = 14;
@@ -75,16 +76,27 @@ public class MockRuleBasedAiClient implements AiClientPort {
         if (uid != null) {
             uid = uid.toUpperCase(Locale.ROOT);
         }
-        String serial = extractGroup(SERIAL_PATTERN, safePrompt);
+        String serial = extractGroup(MM_FORM66_SERIAL_PATTERN, safePrompt);
         if (serial != null) {
-            serial = serial.toUpperCase(Locale.ROOT);
+            serial = IdentifierNormalizer.normalizeHouseholdSerial(serial);
         } else {
-            String mmSerial = extractGroup(MM_SERIAL_PATTERN, safePrompt);
-            if (mmSerial != null) {
-                serial = "HH-" + normalizeMyanmarDigits(mmSerial);
+            serial = extractGroup(SLASH_SERIAL_PATTERN, safePrompt);
+            if (serial != null) {
+                serial = IdentifierNormalizer.normalizeHouseholdSerial(serial);
+            } else {
+                serial = extractGroup(SERIAL_PATTERN, safePrompt);
+                if (serial != null) {
+                    serial = IdentifierNormalizer.normalizeHouseholdSerial(serial);
+                } else {
+                    String mmSerial = extractGroup(MM_SERIAL_PATTERN, safePrompt);
+                    if (mmSerial != null) {
+                        serial = IdentifierNormalizer.normalizeHouseholdSerial(mmSerial);
+                    }
+                }
             }
         }
 
+        String action = detectAction(safePrompt);
         int degree = detectDegree(safePrompt);
         QueryFilterDto filters = extractFilters(safePrompt);
         ViewMode viewMode = detectViewMode(safePrompt);
@@ -97,6 +109,7 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 viewMode = ViewMode.CITY;
             }
         }
+        List<String> displayFields = deriveDisplayFields(viewMode);
 
         List<String> notes = new ArrayList<>();
         if (nrc != null) {
@@ -107,6 +120,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
             notes.add("household " + serial);
         } else {
             notes.add("no target NRC/UID/serial detected");
+        }
+        if ("cross_check".equals(action)) {
+            notes.add("cross-check requested");
         }
         notes.add(degree + "-degree traversal");
         notes.add("view mode " + viewMode.name());
@@ -127,7 +143,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 explanation,
                 confidence,
                 AiStatus.LOCAL_RULE_ENGINE,
-                filters
+                filters,
+                action,
+                displayFields
         );
     }
 
@@ -197,8 +215,11 @@ public class MockRuleBasedAiClient implements AiClientPort {
             List<CrossCheckFindingDto> findings
     ) {
         String recordedNorm = normalizeWhitespace(recordedParentName);
-        String linkedNorm = normalizeWhitespace(parent.fullNameEn());
-        if (recordedNorm.equalsIgnoreCase(linkedNorm)) {
+        boolean useMyanmar = hasMyanmarScript(recordedNorm) && isNonBlank(parent.fullNameMm());
+        String targetParentName = useMyanmar ? parent.fullNameMm() : parent.fullNameEn();
+        String childDisplay = useMyanmar && isNonBlank(child.fullNameMm()) ? child.fullNameMm() : child.fullNameEn();
+        String linkedNorm = normalizeWhitespace(targetParentName);
+        if (linkedNorm.isEmpty() || recordedNorm.equalsIgnoreCase(linkedNorm)) {
             return;
         }
 
@@ -221,12 +242,12 @@ public class MockRuleBasedAiClient implements AiClientPort {
                     "HONORIFIC_VARIATION",
                     Severity.MEDIUM,
                     roleCap + " name honorific/spelling variation" + detailSuffix,
-                    child.fullNameEn() + " (" + childHh + ") records " + roleLabel + " as '" + recordedParentName
+                    childDisplay + " (" + childHh + ") records " + roleLabel + " as '" + recordedParentName
                             + "', while linked " + roleLabel + " #" + parent.id() + " (" + parentHh + ") is '"
-                            + parent.fullNameEn() + "'.",
+                            + targetParentName + "'.",
                     List.of(parent.id(), child.id()),
                     fieldName,
-                    parent.fullNameEn(),
+                    targetParentName,
                     recordedParentName,
                     "Verify honorific/romanization consistency against the physical Form 66/6 sheet."
             ));
@@ -236,12 +257,12 @@ public class MockRuleBasedAiClient implements AiClientPort {
                     code,
                     Severity.HIGH,
                     "Conflicting " + roleLabel + "'s name across linked households",
-                    child.fullNameEn() + " (" + childHh + ") lists " + roleLabel + " as '" + recordedParentName
+                    childDisplay + " (" + childHh + ") lists " + roleLabel + " as '" + recordedParentName
                             + "', which conflicts with linked " + roleLabel + " #" + parent.id() + " ('"
-                            + parent.fullNameEn() + "', " + parentHh + ").",
+                            + targetParentName + "', " + parentHh + ").",
                     List.of(parent.id(), child.id()),
                     fieldName,
-                    parent.fullNameEn(),
+                    targetParentName,
                     recordedParentName,
                     "Escalate for manual township immigration verification and inspect supporting lineage records."
             ));
@@ -495,22 +516,30 @@ public class MockRuleBasedAiClient implements AiClientPort {
         return ViewMode.STANDARD;
     }
 
+    private String detectAction(String prompt) {
+        String lower = prompt.toLowerCase(Locale.ROOT);
+        if (lower.contains("cross-check")
+                || lower.contains("cross check")
+                || lower.contains("verify")
+                || lower.contains("anomaly")
+                || prompt.contains("ကွဲလွဲ")) {
+            return "cross_check";
+        }
+        return "family_tree";
+    }
+
+    private List<String> deriveDisplayFields(ViewMode viewMode) {
+        return switch (viewMode) {
+            case PROFESSION -> List.of("profession");
+            case CITY -> List.of("city");
+            case ORIGIN_CITY -> List.of("origin_city");
+            case STANDARD -> List.of();
+        };
+    }
+
     private String extractFirstNormalizedNrc(String text) {
         String raw = extractGroup(NRC_PATTERN, text);
-        if (raw == null) {
-            return null;
-        }
-        String compact = raw.replaceAll("\\s+", "");
-        compact = compact
-                .replaceAll("(?i)\\(Naing\\)", "(N)")
-                .replaceAll("(?i)\\(Ei\\)", "(E)")
-                .replaceAll("(?i)\\(Pye\\)", "(P)")
-                .replaceAll("(?i)\\(Tha\\)", "(T)")
-                .replaceAll("(?i)\\(n\\)", "(N)")
-                .replaceAll("(?i)\\(e\\)", "(E)")
-                .replaceAll("(?i)\\(p\\)", "(P)")
-                .replaceAll("(?i)\\(t\\)", "(T)");
-        return compact;
+        return IdentifierNormalizer.normalizeNrc(raw);
     }
 
     private String extractGroup(Pattern pattern, String text) {
@@ -581,23 +610,35 @@ public class MockRuleBasedAiClient implements AiClientPort {
         return dto.hasAnyFilter() ? dto : null;
     }
 
-    private String normalizeMyanmarDigits(String input) {
-        StringBuilder sb = new StringBuilder(input.length());
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-            if (c >= '၀' && c <= '၉') {
-                sb.append((char) ('0' + (c - '၀')));
-            } else {
-                sb.append(c);
+    private static final Set<String> HONORIFICS = Set.of(
+            "u", "daw", "maung", "mg", "ko", "ma", "saya", "sayama",
+            "salai", "mai", "nang", "sai", "ဦး", "ဒေါ်", "မောင်", "ကို", "မ"
+    );
+
+    private boolean hasMyanmarScript(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\u1000' && c <= '\u109F') {
+                return true;
             }
         }
-        return sb.toString();
+        return false;
     }
 
     private String extractHonorific(String name) {
         String[] parts = name.split(" ");
         if (parts.length > 1 && HONORIFICS.contains(parts[0].toLowerCase(Locale.ROOT))) {
             return parts[0];
+        }
+        if (hasMyanmarScript(name)) {
+            for (String prefix : BURMESE_HONORIFIC_PREFIXES) {
+                if (name.startsWith(prefix) && name.length() > prefix.length() + 1) {
+                    return prefix;
+                }
+            }
         }
         return "";
     }
@@ -613,6 +654,13 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 sb.append(parts[i]);
             }
             return sb.toString().toLowerCase(Locale.ROOT);
+        }
+        if (hasMyanmarScript(name)) {
+            for (String prefix : BURMESE_HONORIFIC_PREFIXES) {
+                if (name.startsWith(prefix) && name.length() > prefix.length() + 1) {
+                    return name.substring(prefix.length()).trim();
+                }
+            }
         }
         return name.toLowerCase(Locale.ROOT);
     }

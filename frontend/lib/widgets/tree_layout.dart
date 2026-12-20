@@ -298,7 +298,7 @@ List<HouseholdFrame> computeDynamicHouseholdFrames(
     final subtitleParts = [
       if (header.township != null && header.township!.isNotEmpty) header.township!,
       if (header.stateDivision != null && header.stateDivision!.isNotEmpty) header.stateDivision!,
-      'Empty — drop citizen here',
+      'အိမ်ထောင်စုဝင် မရှိသေး — ဤနေရာသို့ ဆွဲထည့်ပါ',
     ];
     frames.add(
       HouseholdFrame(

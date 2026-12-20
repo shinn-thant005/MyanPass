@@ -166,4 +166,34 @@ class ApiControllersTest {
                 .andExpect(jsonPath("$.severity").value("HIGH"))
                 .andExpect(jsonPath("$.aiStatus").value("LOCAL_RULE_ENGINE"));
     }
+
+    @Test
+    void nlQuery_returnsAttachedCrossCheckAndDisplayFieldsWhenPresent() throws Exception {
+        GraphResponseDto graph = new GraphResponseDto("serial=HH-101", ViewMode.CITY, 2, 2, List.of(), List.of());
+        ParsedIntentDto parsed = new ParsedIntentDto(
+                null, null, "HH-101", 2, ViewMode.CITY, "Cross-check requested",
+                0.92, AiStatus.FASTAPI_AI_CONNECTED, null, "cross_check", List.of("city", "origin_city")
+        );
+        CrossCheckResponseDto report = new CrossCheckResponseDto(
+                "serial=HH-101", 48, Severity.MEDIUM, "Found 1 issue",
+                List.of(), AiStatus.FASTAPI_AI_CONNECTED, 4, Instant.now()
+        );
+        when(nlQueryService.executeNaturalLanguageQuery(eq("Verify HH-101 city and origin"), any()))
+                .thenReturn(new NlQueryResponseDto(
+                        graph, ViewMode.CITY, 2, "Cross-check requested",
+                        AiStatus.FASTAPI_AI_CONNECTED, parsed, List.of(), null, report
+                ));
+
+        mockMvc.perform(post("/api/v1/query/nl")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"prompt": "Verify HH-101 city and origin"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parsedIntent.action").value("cross_check"))
+                .andExpect(jsonPath("$.parsedIntent.displayFields[0]").value("city"))
+                .andExpect(jsonPath("$.parsedIntent.displayFields[1]").value("origin_city"))
+                .andExpect(jsonPath("$.crossCheck.riskScore").value(48))
+                .andExpect(jsonPath("$.crossCheck.severity").value("MEDIUM"));
+    }
 }

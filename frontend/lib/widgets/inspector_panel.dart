@@ -60,38 +60,38 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
               children: [
                 Text(
                   controller.selectedHousehold != null && controller.selectedNode == null
-                      ? 'HOUSEHOLD'
-                      : 'INSPECTOR',
+                      ? 'အိမ်ထောင်စု'
+                      : 'အသေးစိတ် စစ်ဆေးရန်',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
+                    height: 1.3,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.9,
                     color: palette.textMuted,
                   ),
                 ),
                 const Spacer(),
                 if (controller.selectedNode != null) ...[
                   IconButton(
-                    tooltip: 'Link to another person',
+                    tooltip: 'အခြားသူနှင့် ချိတ်ဆက်မည်',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.link_rounded, size: 18, color: palette.accentTeal),
                     onPressed: () => showManualLinkPickerDialog(context, source: controller.selectedNode!),
                   ),
                   IconButton(
-                    tooltip: 'Edit Form 66/6 record',
+                    tooltip: 'ပုံစံ ၆၆/၆ မှတ်တမ်း ပြင်ဆင်မည်',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.edit_outlined, size: 17, color: palette.accent),
                     onPressed: () => showPersonFormDialog(context, editing: controller.selectedNode!),
                   ),
                 ] else if (controller.selectedHousehold != null)
                   IconButton(
-                    tooltip: 'Edit household header',
+                    tooltip: 'အိမ်ထောင်စု ခေါင်းစဉ် ပြင်ဆင်မည်',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.edit_outlined, size: 17, color: palette.accent),
                     onPressed: () => showHouseholdFormDialog(context, editing: controller.selectedHousehold!),
                   ),
                 IconButton(
-                  tooltip: 'Collapse Inspector',
+                  tooltip: 'အသေးစိတ်အကွက် ပိတ်မည်',
                   visualDensity: VisualDensity.compact,
                   icon: Icon(Icons.close_rounded, size: 18, color: palette.textMuted),
                   onPressed: () => controller.setDrawerOpen(false),
@@ -104,17 +104,22 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
             labelColor: palette.accent,
             unselectedLabelColor: palette.textMuted,
             indicatorColor: palette.accent,
-            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+            labelStyle: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, height: 1.3),
+            unselectedLabelStyle: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w500, height: 1.3),
             tabs: [
-              const Tab(text: 'Form 66/6'),
+              const Tab(
+                child: Text('ပုံစံ ၆၆/၆', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Cross-Check'),
+                    const Flexible(
+                      child: Text('တိုက်ဆိုင်စစ်ဆေးမှု', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                     if (findingBadgeCount > 0) ...[
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
@@ -134,7 +139,9 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                   ],
                 ),
               ),
-              const Tab(text: 'AI Status'),
+              const Tab(
+                child: Text('AI အခြေအနေ', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
             ],
           ),
           Divider(height: 1, color: palette.borderSubtle),
@@ -190,7 +197,7 @@ class _Form66DetailsTab extends StatelessWidget {
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: palette.textPrimary),
                       ),
                       Text(
-                        selectedHh.township ?? selectedHh.stateDivision ?? 'Form 66/6 Household',
+                        selectedHh.township ?? selectedHh.stateDivision ?? 'ပုံစံ ၆၆/၆ အိမ်ထောင်စု',
                         style: TextStyle(fontSize: 12, color: palette.textMuted),
                       ),
                     ],
@@ -199,24 +206,24 @@ class _Form66DetailsTab extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => showHouseholdFormDialog(context, editing: selectedHh),
                   icon: const Icon(Icons.edit_outlined, size: 15),
-                  label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                  label: const Text('ပြင်ဆင်မည်', style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(title: 'Household Header (Form 66/6)', icon: Icons.fact_check_outlined),
-          _CopyableFieldRow(label: 'Serial Number', value: selectedHh.serialNumber ?? 'Legacy / Unassigned'),
-          _FieldRow(label: 'Tha Ka Sa Block', value: selectedHh.thaKaSaBlock),
-          _FieldRow(label: 'La Wa Sheet No.', value: selectedHh.laWaSheetNo),
-          _FieldRow(label: 'Date of Entry', value: selectedHh.dateOfEntry),
-          _FieldRow(label: 'Address', value: selectedHh.formattedAddress),
-          _FieldRow(label: 'Police Station', value: selectedHh.policeStation),
+          const _SectionHeader(title: 'အိမ်ထောင်စု ခေါင်းစဉ်အချက်အလက် (ပုံစံ ၆၆/၆)', icon: Icons.fact_check_outlined),
+          _CopyableFieldRow(label: 'အမှတ်စဉ်', value: selectedHh.serialNumber ?? 'မသတ်မှတ်ရသေး'),
+          _FieldRow(label: 'သကဆ အကွက်', value: selectedHh.thaKaSaBlock),
+          _FieldRow(label: 'လဝ စာရွက်အမှတ်', value: selectedHh.laWaSheetNo),
+          _FieldRow(label: 'စာရင်းသွင်းရက်', value: selectedHh.dateOfEntry),
+          _FieldRow(label: 'လိပ်စာ', value: selectedHh.formattedAddress),
+          _FieldRow(label: 'ရဲစခန်း', value: selectedHh.policeStation),
           _FieldRow(
-            label: 'Reported Headcount',
-            value: 'Male: ${selectedHh.totalMaleReported ?? '—'}  |  Female: ${selectedHh.totalFemaleReported ?? '—'}',
+            label: 'ဖော်ပြထားသော လူဦးရေ',
+            value: 'ကျား: ${selectedHh.totalMaleReported ?? '—'}  |  မ: ${selectedHh.totalFemaleReported ?? '—'}',
           ),
-          _FieldRow(label: 'Last Inspected', value: selectedHh.lastInspectedDate),
+          _FieldRow(label: 'နောက်ဆုံးစစ်ဆေးရက်', value: selectedHh.lastInspectedDate),
         ],
       );
     }
@@ -226,7 +233,7 @@ class _Form66DetailsTab extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Click any citizen card or household frame header to inspect and edit Form 66/6 details.',
+            'ပုံစံ ၆၆/၆ အသေးစိတ်ကြည့်ရှုရန်နှင့် ပြင်ဆင်ရန် နိုင်ငံသားကတ် သို့မဟုတ် အိမ်ထောင်စုဘောင်ခေါင်းစဉ်ကို နှိပ်ပါ။',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: palette.textMuted),
           ),
@@ -286,58 +293,48 @@ class _Form66DetailsTab extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _MiniChip(label: 'Sr. #${node.srNo}'),
+                  _MiniChip(label: 'အမှတ်စဉ် #${node.srNo}'),
                   _MiniChip(label: node.relationshipToHead),
+                  if (node.effectiveDeceased)
+                    _MiniChip(
+                      label: 'ကွယ်လွန်',
+                      bg: palette.isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      fg: palette.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                    ),
                   _MiniChip(
-                    label: node.effectiveDeceased ? 'Deceased' : 'Alive',
-                    bg: node.effectiveDeceased
-                        ? (palette.isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
-                        : (palette.isDark ? const Color(0xFF064E3B) : const Color(0xFFECFDF5)),
-                    fg: node.effectiveDeceased
-                        ? (palette.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155))
-                        : (palette.isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46)),
-                  ),
-                  _MiniChip(
-                    label: node.effectiveDeceased ? 'Age at Death: ${node.compactAgeText}' : 'Age: ${node.compactAgeText}',
+                    label: node.effectiveDeceased ? 'ကွယ်လွန်ချိန် အသက်: ${node.compactAgeText}' : 'အသက်: ${node.compactAgeText}',
                     bg: palette.surfaceSubtle,
                     fg: palette.textPrimary,
                   ),
                   if (flaggedSeverity != null)
                     _MiniChip(
-                      label: 'FLAGGED: ${flaggedSeverity.label}',
+                      label: 'သတိပေးချက်: ${flaggedSeverity.label}',
                       bg: palette.severitySurface(flaggedSeverity),
                       fg: palette.severityAccent(flaggedSeverity),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
-              // Minimal inline Alive | Deceased toggle
+              const SizedBox(height: 6),
+              // Minimal inline deceased toggle (hidden when alive; only marks "ကွယ်လွန်ပြီး")
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Vital Status:',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: palette.textMuted),
-                  ),
-                  const SizedBox(width: 8),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment<bool>(value: false, label: Text('Alive')),
-                      ButtonSegment<bool>(value: true, label: Text('Deceased')),
-                    ],
-                    selected: {node.effectiveDeceased},
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
-                      textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  Transform.scale(
+                    scale: 0.82,
+                    alignment: Alignment.centerLeft,
+                    child: Switch(
+                      value: node.effectiveDeceased,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onChanged: (target) {
+                        if (target != node.effectiveDeceased) {
+                          showVitalStatusDialog(context, member: node, targetDeceased: target);
+                        }
+                      },
                     ),
-                    onSelectionChanged: (sel) {
-                      if (sel.isEmpty) return;
-                      final target = sel.first;
-                      if (target != node.effectiveDeceased) {
-                        showVitalStatusDialog(context, member: node, targetDeceased: target);
-                      }
-                    },
+                  ),
+                  Text(
+                    'ကွယ်လွန်ပြီး',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.3),
                   ),
                 ],
               ),
@@ -346,51 +343,51 @@ class _Form66DetailsTab extends StatelessWidget {
         ),
 
         const SizedBox(height: 16),
-        const _SectionHeader(title: 'NRC & e-ID Identifiers', icon: Icons.badge_outlined),
-        _CopyableFieldRow(label: 'NRC Number', value: node.nrcNumber ?? 'None (Minor / Unissued)'),
-        _FieldRow(label: 'NRC Township Code', value: node.nrcTownshipCode),
-        _FieldRow(label: 'NRC Symbol', value: node.nrcSymbol),
-        _FieldRow(label: 'NRC Serial', value: node.nrcSerial),
+        const _SectionHeader(title: 'မှတ်ပုံတင်နှင့် e-ID အချက်အလက်', icon: Icons.badge_outlined),
+        _CopyableFieldRow(label: 'မှတ်ပုံတင်အမှတ်', value: node.nrcNumber ?? 'မရှိသေး (ကလေး / မထုတ်ရသေး)'),
+        _FieldRow(label: 'မြို့နယ်ကုဒ်', value: node.nrcTownshipCode),
+        _FieldRow(label: 'နိုင်ငံသား သင်္ကေတ', value: node.nrcSymbol),
+        _FieldRow(label: 'မှတ်ပုံတင် အမှတ်စဉ်', value: node.nrcSerial),
         _CopyableFieldRow(label: 'e-ID UID', value: node.uidNumber ?? '—'),
 
         const SizedBox(height: 16),
-        const _SectionHeader(title: 'Form 66/6 Citizen Fields', icon: Icons.fact_check_outlined),
-        _FieldRow(label: 'Alternate Names (@)', value: node.aliases),
-        _FieldRow(label: 'Date of Birth (D/M/Y)', value: node.formattedDobParts),
-        _FieldRow(label: 'Normalized Date', value: node.dateOfBirth),
+        const _SectionHeader(title: 'ပုံစံ ၆၆/၆ နိုင်ငံသား အချက်အလက်', icon: Icons.fact_check_outlined),
+        _FieldRow(label: 'အခြားအမည်များ (@)', value: node.aliases),
+        _FieldRow(label: 'မွေးသက္ကရာဇ် (ရက်/လ/နှစ်)', value: node.formattedDobParts),
+        _FieldRow(label: 'စံနှုန်းပြု ရက်စွဲ', value: node.dateOfBirth),
         _FieldRow(
-          label: node.effectiveDeceased ? 'Age at Death' : 'Current Age',
+          label: node.effectiveDeceased ? 'ကွယ်လွန်ချိန် အသက်' : 'လက်ရှိ အသက်',
           value: node.compactAgeText,
         ),
         if (node.effectiveDeceased || node.dateOfDeath != null)
-          _FieldRow(label: 'Date of Death', value: node.dateOfDeath),
+          _FieldRow(label: 'ကွယ်လွန်သည့်ရက်', value: node.dateOfDeath),
         if (node.deathRemark != null && node.deathRemark!.isNotEmpty)
-          _FieldRow(label: 'Death Remark', value: node.deathRemark),
-        _FieldRow(label: 'Sex', value: node.sex == 'M' ? 'Male (M)' : 'Female (F)'),
-        _FieldRow(label: 'Occupation', value: node.occupation),
-        _FieldRow(label: 'Race', value: node.race),
-        _FieldRow(label: 'Nationality', value: node.nationality),
-        _FieldRow(label: 'Religion', value: node.religion),
-        _FieldRow(label: 'Current City', value: node.currentCity),
-        _FieldRow(label: 'Origin City', value: node.originCity),
-        _FieldRow(label: 'Remark', value: node.remark),
+          _FieldRow(label: 'ကွယ်လွန်မှု မှတ်ချက်', value: node.deathRemark),
+        _FieldRow(label: 'ကျား/မ', value: node.sex == 'M' ? 'ကျား (M)' : 'မ (F)'),
+        _FieldRow(label: 'အလုပ်အကိုင်', value: node.occupation),
+        _FieldRow(label: 'လူမျိုး', value: node.race),
+        _FieldRow(label: 'နိုင်ငံသား', value: node.nationality),
+        _FieldRow(label: 'ကိုးကွယ်သည့်ဘာသာ', value: node.religion),
+        _FieldRow(label: 'လက်ရှိနေထိုင်ရာမြို့', value: node.currentCity),
+        _FieldRow(label: 'ဇာတိမြို့', value: node.originCity),
+        _FieldRow(label: 'မှတ်ချက်', value: node.remark),
 
         const SizedBox(height: 16),
-        const _SectionHeader(title: 'Lineage Links', icon: Icons.family_restroom_outlined),
+        const _SectionHeader(title: 'ဆွေစဉ်မျိုးဆက် ချိတ်ဆက်မှု', icon: Icons.family_restroom_outlined),
         _LinkedMemberRow(
-          label: 'Father (Raw Form 66/6)',
+          label: 'ဖခင် (ပုံစံ ၆၆/၆ မူရင်း)',
           rawName: node.fatherNameRaw,
           linkedMember: controller.findNodeById(node.fatherId),
           onJump: (id) => controller.selectNodeById(id, center: true),
         ),
         _LinkedMemberRow(
-          label: 'Mother (e-ID Extension)',
+          label: 'မိခင် (e-ID ထပ်တိုး)',
           rawName: node.motherNameRaw,
           linkedMember: controller.findNodeById(node.motherId),
           onJump: (id) => controller.selectNodeById(id, center: true),
         ),
         _LinkedMemberRow(
-          label: 'Spouse',
+          label: 'အိမ်ထောင်ဖက်',
           rawName: null,
           linkedMember: controller.findNodeById(node.spouseId),
           onJump: (id) => controller.selectNodeById(id, center: true),
@@ -407,25 +404,25 @@ class _Form66DetailsTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   ),
                   icon: const Icon(Icons.heart_broken_outlined, size: 14),
-                  label: const Text('Mark Divorced', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  label: const Text('ကွာရှင်းပြီး မှတ်သားမည်', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                 )
               : null,
         ),
 
         if (hh != null) ...[
           const SizedBox(height: 16),
-          const _SectionHeader(title: 'Household Header (Form 66/6)', icon: Icons.home_work_outlined),
-          _CopyableFieldRow(label: 'Serial Number', value: hh.serialNumber ?? 'Legacy / Unassigned'),
-          _FieldRow(label: 'Tha Ka Sa Block', value: hh.thaKaSaBlock),
-          _FieldRow(label: 'La Wa Sheet No.', value: hh.laWaSheetNo),
-          _FieldRow(label: 'Date of Entry', value: hh.dateOfEntry),
-          _FieldRow(label: 'Address', value: hh.formattedAddress),
-          _FieldRow(label: 'Police Station', value: hh.policeStation),
+          const _SectionHeader(title: 'အိမ်ထောင်စု ခေါင်းစဉ်အချက်အလက် (ပုံစံ ၆၆/၆)', icon: Icons.home_work_outlined),
+          _CopyableFieldRow(label: 'အမှတ်စဉ်', value: hh.serialNumber ?? 'မသတ်မှတ်ရသေး'),
+          _FieldRow(label: 'သကဆ အကွက်', value: hh.thaKaSaBlock),
+          _FieldRow(label: 'လဝ စာရွက်အမှတ်', value: hh.laWaSheetNo),
+          _FieldRow(label: 'စာရင်းသွင်းရက်', value: hh.dateOfEntry),
+          _FieldRow(label: 'လိပ်စာ', value: hh.formattedAddress),
+          _FieldRow(label: 'ရဲစခန်း', value: hh.policeStation),
           _FieldRow(
-            label: 'Reported Headcount',
-            value: 'Male: ${hh.totalMaleReported ?? '—'}  |  Female: ${hh.totalFemaleReported ?? '—'}',
+            label: 'ဖော်ပြထားသော လူဦးရေ',
+            value: 'ကျား: ${hh.totalMaleReported ?? '—'}  |  မ: ${hh.totalFemaleReported ?? '—'}',
           ),
-          _FieldRow(label: 'Last Inspected', value: hh.lastInspectedDate),
+          _FieldRow(label: 'နောက်ဆုံးစစ်ဆေးရက်', value: hh.lastInspectedDate),
         ],
 
         const SizedBox(height: 12),
@@ -461,8 +458,8 @@ class _CrossCheckTab extends StatelessWidget {
                         : const Icon(Icons.verified_user_outlined, size: 18),
           label: Text(
             controller.isRunningCrossCheck
-                ? 'Running Verification...'
-                : 'Run Cross-Check Report',
+                ? 'စစ်ဆေးနေပါသည်...'
+                : 'တိုက်ဆိုင်စစ်ဆေးမည်',
           ),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(44),
@@ -471,8 +468,8 @@ class _CrossCheckTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Checks 1–2° linked households for honorific drift (U vs Maung), conflicting parent names, impossible parent-child age gaps, and cross-household duplicates.',
-          style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+          'ဆက်စပ်နေသော ၁–၂ ဆင့် အိမ်ထောင်စုများအတွင်း အမည်ရှေ့ဆက် ကွဲလွဲမှု (U နှင့် Maung)၊ မိဘအမည် မကိုက်ညီမှု၊ မဖြစ်နိုင်သော အသက်ကွာဟချက်နှင့် အိမ်ထောင်စုဖြတ်ကျော် ထပ်နေမှုများကို စစ်ဆေးပါသည်။',
+          style: TextStyle(fontSize: 11.5, color: palette.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
 
@@ -489,14 +486,14 @@ class _CrossCheckTab extends StatelessWidget {
                 Icon(Icons.shield_outlined, size: 36, color: palette.textMuted),
                 const SizedBox(height: 8),
                 Text(
-                  'No report generated yet',
+                  'အစီရင်ခံစာ မထုတ်ရသေးပါ',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Run verification to highlight anomalies on the tree in yellow/red.',
+                  'ကွဲလွဲချက်များကို ဇယားပေါ်တွင် အဝါ/အနီရောင်ဖြင့် မီးမောင်းထိုးပြရန် စစ်ဆေးမှုကို စတင်ပါ။',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  style: TextStyle(fontSize: 12, color: palette.textMuted, height: 1.35),
                 ),
               ],
             ),
@@ -513,17 +510,20 @@ class _CrossCheckTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'RISK SCORE: ${report.riskScore} / 100',
+                      'အန္တရာယ်အဆင့် ရမှတ်: ${report.riskScore} / 100',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
+                        height: 1.3,
                         fontWeight: FontWeight.w800,
                         color: palette.severityAccent(report.severity),
                       ),
                     ),
-                    const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -534,6 +534,7 @@ class _CrossCheckTab extends StatelessWidget {
                         report.severity.label,
                         style: TextStyle(
                           fontSize: 10.5,
+                          height: 1.3,
                           fontWeight: FontWeight.w800,
                           color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                         ),
@@ -559,13 +560,15 @@ class _CrossCheckTab extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AiStatusBadge(status: report.aiStatus, compact: true),
-                    const Spacer(),
                     Text(
-                      '${report.checkedNodeCount} records checked',
-                      style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                      'စစ်ဆေးပြီး မှတ်တမ်း ${report.checkedNodeCount} ခု',
+                      style: TextStyle(fontSize: 11, color: palette.textSecondary, height: 1.3),
                     ),
                   ],
                 ),
@@ -578,7 +581,7 @@ class _CrossCheckTab extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'All linked household records passed rule-based checks.',
+                'ဆက်စပ်နေသော အိမ်ထောင်စုမှတ်တမ်းအားလုံး စည်းမျဉ်းစစ်ဆေးမှု အောင်မြင်ပါသည်။',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -670,13 +673,13 @@ class _FindingCard extends StatelessWidget {
               children: [
                 if (finding.expectedValue != null)
                   _MiniChip(
-                    label: 'Expected: ${finding.expectedValue}',
+                    label: 'မျှော်မှန်းတန်ဖိုး: ${finding.expectedValue}',
                     bg: palette.isDark ? const Color(0xFF064E3B) : const Color(0xFFECFDF5),
                     fg: palette.isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
                   ),
                 if (finding.actualValue != null)
                   _MiniChip(
-                    label: 'Found: ${finding.actualValue}',
+                    label: 'တွေ့ရှိတန်ဖိုး: ${finding.actualValue}',
                     bg: palette.severitySurface(finding.severity),
                     fg: accent,
                   ),
@@ -686,7 +689,7 @@ class _FindingCard extends StatelessWidget {
           if (finding.recommendation != null) ...[
             const SizedBox(height: 6),
             Text(
-              'Recommendation: ${finding.recommendation}',
+              'အကြံပြုချက်: ${finding.recommendation}',
               style: TextStyle(
                 fontSize: 11.5,
                 fontStyle: FontStyle.italic,
@@ -704,7 +707,7 @@ class _FindingCard extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.person_search_outlined, size: 14),
                     label: Text(
-                      findNodeById(id)?.fullNameEn ?? 'Citizen #$id',
+                      findNodeById(id)?.fullNameEn ?? 'နိုင်ငံသား #$id',
                       style: const TextStyle(fontSize: 11),
                     ),
                     visualDensity: VisualDensity.compact,
@@ -731,35 +734,35 @@ class _AiStatusTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const _SectionHeader(title: 'Active AI Engine', icon: Icons.memory_rounded),
+        const _SectionHeader(title: 'လက်ရှိ AI အင်ဂျင်', icon: Icons.memory_rounded),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: AiStatusBadge(status: controller.aiStatus),
         ),
         const SizedBox(height: 12),
-        _FieldRow(label: 'Backend API URL', value: controller.apiBaseUrl),
-        _FieldRow(label: 'Configured Mode', value: sys?.aiModeConfigured.toUpperCase() ?? 'UNKNOWN'),
+        _FieldRow(label: 'Backend API လိပ်စာ', value: controller.apiBaseUrl),
+        _FieldRow(label: 'သတ်မှတ်ထားသော မုဒ်', value: sys?.aiModeConfigured.toUpperCase() ?? 'မသိရှိ'),
         _FieldRow(
-          label: 'FastAPI Target URL',
+          label: 'FastAPI လိပ်စာ',
           value: (sys?.fastApiBaseUrl.isNotEmpty ?? false) ? sys!.fastApiBaseUrl : 'http://localhost:8000',
         ),
-        _FieldRow(label: 'Seeded Households', value: '${sys?.householdCount ?? '—'}'),
-        _FieldRow(label: 'Seeded Citizens', value: '${sys?.memberCount ?? '—'}'),
+        _FieldRow(label: 'အိမ်ထောင်စု အရေအတွက်', value: '${sys?.householdCount ?? '—'}'),
+        _FieldRow(label: 'နိုင်ငံသား အရေအတွက်', value: '${sys?.memberCount ?? '—'}'),
 
         if (parsed != null) ...[
           const SizedBox(height: 18),
-          const _SectionHeader(title: 'Last NL Query Parse', icon: Icons.psychology_outlined),
-          _FieldRow(label: 'Extracted Serial', value: parsed.serialNumber),
-          _FieldRow(label: 'Extracted NRC', value: parsed.nrcNumber),
-          _FieldRow(label: 'Extracted UID', value: parsed.uidNumber),
-          _FieldRow(label: 'Degree / ViewMode', value: '${parsed.degree}° / ${parsed.viewMode.wireValue}'),
-          _FieldRow(label: 'Confidence', value: '${(parsed.confidence * 100).round()}%'),
-          _FieldRow(label: 'Explanation', value: parsed.explanation),
+          const _SectionHeader(title: 'နောက်ဆုံး AI ခွဲခြမ်းစိတ်ဖြာမှု', icon: Icons.psychology_outlined),
+          _FieldRow(label: 'ရရှိသော အမှတ်စဉ်', value: parsed.serialNumber),
+          _FieldRow(label: 'ရရှိသော မှတ်ပုံတင်', value: parsed.nrcNumber),
+          _FieldRow(label: 'ရရှိသော UID', value: parsed.uidNumber),
+          _FieldRow(label: 'အဆင့် / မြင်ကွင်းမုဒ်', value: '${parsed.degree}° / ${parsed.viewMode.label}'),
+          _FieldRow(label: 'ယုံကြည်ရမှု', value: '${(parsed.confidence * 100).round()}%'),
+          _FieldRow(label: 'ရှင်းလင်းချက်', value: parsed.explanation),
         ],
 
         const SizedBox(height: 18),
-        const _SectionHeader(title: 'Plug-in Architecture Notes', icon: Icons.integration_instructions_outlined),
+        const _SectionHeader(title: 'စနစ်ချိတ်ဆက်မှု မှတ်စု', icon: Icons.integration_instructions_outlined),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -768,12 +771,12 @@ class _AiStatusTab extends StatelessWidget {
             border: Border.all(color: MyanPassPalette.of(context).borderSubtle),
           ),
           child: Text(
-            'This Flutter client talks ONLY to Spring Boot (/api/v1/*).\n\n'
-            'To connect the upcoming Python FastAPI + local LLM microservice later:\n'
-            '1. Implement POST /ai/v1/parse-intent and POST /ai/v1/cross-check matching contracts/ai-contract.json.\n'
-            '2. Start Spring Boot with APP_AI_MODE=http (no Flutter or domain refactoring needed).\n'
-            '3. If FastAPI goes offline or exceeds 5s timeout, Spring Boot automatically falls back to MockRuleBasedAiClient and emits aiStatus=DEGRADED.',
-            style: TextStyle(fontSize: 12, height: 1.45, color: MyanPassPalette.of(context).textSecondary),
+            'ဤ Flutter စနစ်သည် Spring Boot (/api/v1/*) နှင့်သာ တိုက်ရိုက်ချိတ်ဆက်ထားပါသည်။\n\n'
+            'Python FastAPI + ဒေသတွင်း LLM စနစ်ကို ချိတ်ဆက်ရန်-\n'
+            '၁။ POST /api/ai/query နှင့် POST /ai/v1/cross-check endpoint များကို ချိတ်ဆက်ပါ။\n'
+            '၂။ APP_AI_MODE=http ဖြင့် Spring Boot ကို စတင်ပါ။\n'
+            '၃။ FastAPI ချိတ်ဆက်မှု ပြတ်တောက်ပါက စည်းမျဉ်းအခြေခံ အရန်စနစ်သို့ အလိုအလျောက် ပြောင်းလဲလုပ်ဆောင်ပါမည်။',
+            style: TextStyle(fontSize: 12, height: 1.5, color: MyanPassPalette.of(context).textSecondary),
           ),
         ),
       ],
@@ -797,11 +800,11 @@ class _SectionHeader extends StatelessWidget {
           Icon(icon, size: 16, color: palette.accent),
           const SizedBox(width: 6),
           Text(
-            title.toUpperCase(),
+            title,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 11.5,
+              height: 1.3,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
               color: palette.accent,
             ),
           ),
@@ -855,7 +858,7 @@ class _CopyableFieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MyanPassPalette.of(context);
-    final canCopy = value != '—' && !value.startsWith('None') && !value.startsWith('Legacy');
+    final canCopy = value != '—' && !value.startsWith('မရှိသေး') && !value.startsWith('မသတ်မှတ်');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -882,7 +885,7 @@ class _CopyableFieldRow extends StatelessWidget {
           ),
           if (canCopy)
             IconButton(
-              tooltip: 'Copy $label',
+              tooltip: '$label ကူးယူမည်',
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               icon: Icon(Icons.copy_rounded, size: 15, color: palette.textMuted),
@@ -890,7 +893,7 @@ class _CopyableFieldRow extends StatelessWidget {
                 Clipboard.setData(ClipboardData(text: value));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Copied $label: $value'),
+                    content: Text('$label ကူးယူပြီးပါပြီ: $value'),
                     duration: const Duration(seconds: 2),
                   ),
                 );
@@ -986,11 +989,11 @@ class _HistorySection extends StatelessWidget {
       title: Row(
         children: [
           Text(
-            'HISTORY',
+            'မှတ်တမ်းဟောင်း',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 11.5,
+              height: 1.3,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
               color: palette.textSecondary,
             ),
           ),
@@ -1012,7 +1015,7 @@ class _HistorySection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
-                'No previous households or former spouses recorded.',
+                'ယခင်အိမ်ထောင်စု သို့မဟုတ် အိမ်ထောင်ဖက်ဟောင်း မှတ်တမ်း မရှိပါ။',
                 style: TextStyle(fontSize: 12, color: palette.textMuted),
               ),
             ),
@@ -1024,7 +1027,7 @@ class _HistorySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 6),
                 child: Text(
-                  'Previous Households',
+                  'ယခင် အိမ်ထောင်စုများ',
                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: palette.textSecondary),
                 ),
               ),
@@ -1055,8 +1058,8 @@ class _HistorySection extends StatelessWidget {
                             ),
                             Text(
                               [
-                                'Role: ${hh.relationshipToHead}',
-                                if (hh.endDate != null) 'Ended ${hh.endDate}',
+                                'တော်စပ်ပုံ: ${hh.relationshipToHead}',
+                                if (hh.endDate != null) 'ပြီးဆုံးရက် ${hh.endDate}',
                                 if (hh.reason != null && hh.reason!.isNotEmpty) hh.reason!,
                               ].join(' · '),
                               style: TextStyle(fontSize: 11, color: palette.textMuted),
@@ -1076,7 +1079,7 @@ class _HistorySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 6),
                 child: Text(
-                  'Former Spouses',
+                  'အိမ်ထောင်ဖက်ဟောင်းများ',
                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: palette.textSecondary),
                 ),
               ),
@@ -1105,7 +1108,7 @@ class _HistorySection extends StatelessWidget {
                           Text(
                             [
                               if (sp.nrcNumber != null && sp.nrcNumber!.isNotEmpty) sp.nrcNumber!,
-                              if (sp.endDate != null) 'Ended ${sp.endDate}',
+                              if (sp.endDate != null) 'ပြီးဆုံးရက် ${sp.endDate}',
                               if (sp.note != null && sp.note!.isNotEmpty) sp.note!,
                             ].join(' · '),
                             style: TextStyle(
@@ -1117,7 +1120,7 @@ class _HistorySection extends StatelessWidget {
                       ),
                     ),
                     _MiniChip(
-                      label: sp.status == 'WIDOWED' ? 'Widowed' : 'Divorced',
+                      label: sp.status == 'WIDOWED' ? 'မုဆိုးဖို/မုဆိုးမ' : 'ကွာရှင်းပြီး',
                       bg: palette.historyChipSelectedBg,
                       fg: palette.historyChipSelectedFg,
                     ),
@@ -1138,11 +1141,12 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (status == RecordStatus.active) {
+      return const SizedBox.shrink();
+    }
     final isDark = MyanPassPalette.of(context).isDark;
     final (bg, fg) = switch (status) {
-      RecordStatus.active => isDark
-          ? (const Color(0xFF064E3B), const Color(0xFF6EE7B7))
-          : (const Color(0xFFECFDF5), const Color(0xFF065F46)),
+      RecordStatus.active => (Colors.transparent, Colors.transparent),
       RecordStatus.movedOut => isDark
           ? (const Color(0xFF334155), const Color(0xFFE2E8F0))
           : (const Color(0xFFE2E8F0), const Color(0xFF334155)),
@@ -1154,8 +1158,8 @@ class _StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(
-        status.label.toUpperCase(),
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: fg),
+        status.label,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg, height: 1.3),
       ),
     );
   }

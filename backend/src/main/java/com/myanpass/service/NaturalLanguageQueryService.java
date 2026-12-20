@@ -1,6 +1,8 @@
 package com.myanpass.service;
 
 import com.myanpass.ai.AiClientPort;
+import com.myanpass.dto.CrossCheckRequestDto;
+import com.myanpass.dto.CrossCheckResponseDto;
 import com.myanpass.dto.GraphResponseDto;
 import com.myanpass.dto.MemberNodeDto;
 import com.myanpass.dto.NlQueryResponseDto;
@@ -19,15 +21,18 @@ public class NaturalLanguageQueryService {
     private final AiClientPort aiClient;
     private final HouseholdGraphService graphService;
     private final AuditService auditService;
+    private final VerificationService verificationService;
 
     public NaturalLanguageQueryService(
             AiClientPort aiClient,
             HouseholdGraphService graphService,
-            AuditService auditService
+            AuditService auditService,
+            VerificationService verificationService
     ) {
         this.aiClient = aiClient;
         this.graphService = graphService;
         this.auditService = auditService;
+        this.verificationService = verificationService;
     }
 
     public NlQueryResponseDto executeNaturalLanguageQuery(String prompt, String actor) {
@@ -51,8 +56,10 @@ public class NaturalLanguageQueryService {
                 intent.serialNumber(),
                 boundedDegree,
                 intent.viewMode(),
+                false,
                 actor,
-                false
+                false,
+                intent.displayFields()
         );
 
         QueryFilterDto filters = intent.filters();
@@ -63,12 +70,29 @@ public class NaturalLanguageQueryService {
             filterSummary = "Matched " + matchedNodeIds.size() + " relative(s) for " + filters.describe();
         }
 
+        CrossCheckResponseDto crossCheck = null;
+        if ("cross_check".equalsIgnoreCase(intent.action())) {
+            int crossCheckDegree = Math.min(2, boundedDegree);
+            crossCheck = verificationService.runCrossCheck(
+                    new CrossCheckRequestDto(
+                            intent.nrcNumber(),
+                            intent.uidNumber(),
+                            intent.serialNumber(),
+                            crossCheckDegree,
+                            intent.viewMode()
+                    ),
+                    actor
+            );
+        }
+
         String targetRef = HouseholdGraphService.redactTargetRef(
                 intent.nrcNumber(), intent.uidNumber(), intent.serialNumber()
         );
         auditService.record(actor, "NL_QUERY",
-                targetRef + ",degree=" + boundedDegree + ",view=" + intent.viewMode().name()
+                targetRef + ",action=" + intent.action()
+                        + ",degree=" + boundedDegree + ",view=" + intent.viewMode().name()
                         + ",matches=" + matchedNodeIds.size()
+                        + ",crossCheck=" + (crossCheck != null)
                         + ",ai=" + intent.aiStatus().name());
 
         return new NlQueryResponseDto(
@@ -79,7 +103,8 @@ public class NaturalLanguageQueryService {
                 intent.aiStatus(),
                 intent,
                 matchedNodeIds,
-                filterSummary
+                filterSummary,
+                crossCheck
         );
     }
 

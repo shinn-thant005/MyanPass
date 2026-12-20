@@ -163,17 +163,17 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove Relationship Link', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        title: const Text('ဆက်စပ်မှု ချိတ်ဆက်ချက် ဖျက်သိမ်းမည်', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
         content: Text(
-          'Unlink ${edge.edgeType.label} relationship between "$src" and "$dst"?\nNeither citizen record will be deleted.',
-          style: TextStyle(fontSize: 13, color: palette.textSecondary),
+          '"$src" နှင့် "$dst" အကြား ${edge.edgeType.label} ချိတ်ဆက်မှုကို ဖြုတ်သိမ်းမည်လား?\nနိုင်ငံသားမှတ်တမ်း နှစ်ခုစလုံးကို မဖျက်ပါ။',
+          style: TextStyle(fontSize: 13, color: palette.textSecondary, height: 1.35),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('မလုပ်တော့ပါ')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Unlink'),
+            child: const Text('ဖြုတ်သိမ်းမည်'),
           ),
         ],
       ),
@@ -461,11 +461,12 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                                       Icon(Icons.link_off_rounded, size: 13, color: palette.errorFg),
                                       const SizedBox(width: 4),
                                       Text(
-                                        'Unlink ${selectedEdge.edgeType.label}',
+                                        '${selectedEdge.edgeType.label} ဖြုတ်သိမ်းမည်',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: palette.errorFg,
+                                          height: 1.3,
                                         ),
                                       ),
                                     ],
@@ -566,19 +567,19 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: 'Zoom Out',
+                          tooltip: 'ချုံ့မည်',
                           visualDensity: VisualDensity.compact,
                           icon: Icon(Icons.remove_rounded, size: 17, color: palette.textSecondary),
                           onPressed: () => _zoomBy(0.82),
                         ),
                         IconButton(
-                          tooltip: 'Center Canvas',
+                          tooltip: 'အလယ်ဗဟိုသို့ ညှိမည်',
                           visualDensity: VisualDensity.compact,
                           icon: Icon(Icons.center_focus_strong_rounded, size: 17, color: palette.textSecondary),
                           onPressed: () => _centerOn(controller.lastCenterTarget, scale: 0.95),
                         ),
                         IconButton(
-                          tooltip: 'Zoom In',
+                          tooltip: 'ချဲ့မည်',
                           visualDensity: VisualDensity.compact,
                           icon: Icon(Icons.add_rounded, size: 17, color: palette.textSecondary),
                           onPressed: () => _zoomBy(1.22),
@@ -742,8 +743,8 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               right: widget.handlePad - 10,
               child: Tooltip(
                 message: isGenogram
-                    ? 'Drag to link to another person'
-                    : 'Drag to link to a person or move to a household',
+                    ? 'အခြားသူတစ်ဦးနှင့် ချိတ်ဆက်ရန် ဆွဲယူပါ'
+                    : 'အခြားသူနှင့် ချိတ်ဆက်ရန် သို့မဟုတ် အိမ်ထောင်စုသို့ ပြောင်းရွှေ့ရန် ဆွဲယူပါ',
                 child: Listener(
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (event) {
@@ -800,11 +801,12 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                   boxShadow: const [BoxShadow(color: Color(0x300F172A), blurRadius: 3, offset: Offset(0, 1))],
                 ),
                 child: Text(
-                  'MATCH',
+                  'ကိုက်ညီ',
                   style: TextStyle(
                     fontSize: 7.5,
                     fontWeight: FontWeight.w800,
                     color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
+                    height: 1.25,
                   ),
                 ),
               ),
@@ -816,7 +818,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               top: widget.handlePad - 8,
               left: widget.handlePad - 8,
               child: Tooltip(
-                message: 'Has previous household record(s) — see History in Inspector',
+                message: 'ယခင်အိမ်ထောင်စု မှတ်တမ်းရှိပါသည် — စစ်ဆေးရေးအကွက်ရှိ မှတ်တမ်းဟောင်းကို ကြည့်ပါ',
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
@@ -825,8 +827,8 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                     border: Border.all(color: palette.pillHistoryBorder),
                   ),
                   child: Text(
-                    'Prev. HH',
-                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: palette.pillHistoryFg),
+                    'ယခင်စု',
+                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: palette.pillHistoryFg, height: 1.25),
                   ),
                 ),
               ),
@@ -839,8 +841,8 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               right: widget.handlePad - 6,
               child: Tooltip(
                 message: widget.isCollapsed
-                    ? 'Expand ${widget.hiddenDescendantCount} hidden descendant(s)'
-                    : 'Collapse branch',
+                    ? 'ဖုံးကွယ်ထားသော မျိုးဆက် ${widget.hiddenDescendantCount} ဦးကို ဖြန့်ပြမည်'
+                    : 'အကိုင်းအခက်ကို ခေါက်သိမ်းမည်',
                 child: Material(
                   color: widget.isCollapsed ? palette.accent : palette.surface,
                   shape: StadiumBorder(side: BorderSide(color: palette.accent, width: 1.1)),
@@ -963,7 +965,9 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
           ),
           const SizedBox(height: 3),
           Text(
-            node.fullNameEn,
+            (node.fullNameMm != null && node.fullNameMm!.trim().isNotEmpty)
+                ? node.fullNameMm!.trim()
+                : node.fullNameEn,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -971,7 +975,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               fontSize: 11.2,
               fontWeight: FontWeight.w800,
               color: isDeceased ? palette.textMuted : palette.textPrimary,
-              height: 1.15,
+              height: 1.25,
             ),
           ),
           const SizedBox(height: 2),
@@ -1084,7 +1088,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
-                  '${node.serialNumber ?? 'Unassigned'} · ${node.relationshipToHead}',
+                  '${node.serialNumber ?? 'မသတ်မှတ်ရသေး'} · ${node.relationshipToHead}',
                   style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: palette.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1099,11 +1103,11 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                   fg: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                 )
               else if (isDeceased)
-                _SmallStatusTag(label: 'DECEASED', bg: palette.deceasedBorder, fg: palette.isDark ? const Color(0xFF0F172A) : Colors.white)
+                _SmallStatusTag(label: 'ကွယ်လွန်', bg: palette.deceasedBorder, fg: palette.isDark ? const Color(0xFF0F172A) : Colors.white)
               else if (isMovedOut)
-                _SmallStatusTag(label: 'MOVED', bg: palette.surfaceSubtle, fg: palette.textSecondary)
+                _SmallStatusTag(label: 'ပြောင်းရွှေ့', bg: palette.surfaceSubtle, fg: palette.textSecondary)
               else if (node.isMinorWithoutNrc)
-                _SmallStatusTag(label: 'NO NRC', bg: palette.viewPillBg, fg: palette.viewPillFg),
+                _SmallStatusTag(label: 'မှတ်ပုံတင်မရှိသေး', bg: palette.viewPillBg, fg: palette.viewPillFg),
             ],
           ),
           Column(
@@ -1321,7 +1325,7 @@ class _CardEdgesPainter extends CustomPainter {
             _drawPill(
               canvas,
               mid,
-              isDiv ? (edge.label ?? 'Divorced') : 'Prev. HH',
+              isDiv ? (edge.label ?? 'ကွာရှင်းပြီး') : 'ယခင်အိမ်ထောင်စု',
               bg: isDiv ? palette.pillDivorcedBg : palette.pillHistoryBg,
               fg: isDiv ? palette.pillDivorcedFg : palette.pillHistoryFg,
               border: isDiv ? palette.pillDivorcedBorder : palette.pillHistoryBorder,
@@ -1334,7 +1338,7 @@ class _CardEdgesPainter extends CustomPainter {
 
   void _drawPill(Canvas canvas, Offset center, String text, {required Color bg, required Color fg, required Color border}) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: fg)),
+      text: TextSpan(text: text, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: fg, height: 1.3)),
       textDirection: TextDirection.ltr,
     )..layout();
     final rect = Rect.fromCenter(center: center, width: tp.width + 12, height: tp.height + 5);
@@ -1465,14 +1469,14 @@ class _EmptyCanvasPrompt extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Civil-Registry Genogram Canvas',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.textPrimary),
+            'နိုင်ငံသားမှတ်ပုံတင် မျိုးဆက်ပြပုံ ဇယား',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
           ),
           const SizedBox(height: 6),
           Text(
-            'Drop a citizen by NRC, load HH-101 to see orthogonal U-brackets and deceased ancestor X markers, or ask AI.',
+            'မှတ်ပုံတင်အမှတ်ဖြင့် နိုင်ငံသားတစ်ဦးကို ထည့်သွင်းပါ၊ HH-101 ကို ဖွင့်၍ ချိတ်ဆက်မှုလိုင်းများနှင့် ကွယ်လွန်သူ အမှတ်အသား (X) ကို ကြည့်ရှုပါ သို့မဟုတ် AI ကို မေးမြန်းပါ။',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: palette.textMuted, height: 1.4),
+            style: TextStyle(fontSize: 12.5, color: palette.textMuted, height: 1.45),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -1483,22 +1487,22 @@ class _EmptyCanvasPrompt extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onTryNrc,
                 icon: const Icon(Icons.person_outline_rounded, size: 16),
-                label: const Text('Drop 1 NRC', style: TextStyle(fontSize: 12)),
+                label: const Text('မှတ်ပုံတင် ၁ ခု ထည့်မည်', style: TextStyle(fontSize: 12)),
               ),
               FilledButton.icon(
                 onPressed: onTryHousehold,
                 icon: const Icon(Icons.home_outlined, size: 16),
-                label: const Text('Load HH-101', style: TextStyle(fontSize: 12)),
+                label: const Text('HH-101 ဖွင့်မည်', style: TextStyle(fontSize: 12)),
               ),
               OutlinedButton.icon(
                 onPressed: onTryAddPerson,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 15),
-                label: const Text('New Person', style: TextStyle(fontSize: 12)),
+                label: const Text('နိုင်ငံသားအသစ်', style: TextStyle(fontSize: 12)),
               ),
               TextButton.icon(
                 onPressed: onTryAi,
                 icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                label: const Text('Ask AI', style: TextStyle(fontSize: 12)),
+                label: const Text('AI မေးမည်', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
@@ -1520,7 +1524,7 @@ class _SmallStatusTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(label, style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: fg)),
+      child: Text(label, style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: fg, height: 1.25)),
     );
   }
 }

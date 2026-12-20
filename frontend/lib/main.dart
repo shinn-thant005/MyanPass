@@ -106,7 +106,7 @@ class MyanPassApp extends StatelessWidget {
       ],
       child: Consumer<WorkstationController>(
         builder: (context, controller, _) => MaterialApp(
-          title: 'MyanPass — Household Linkage & Family Tree Verification',
+          title: 'MyanPass — အိမ်ထောင်စု ချိတ်ဆက်မှုနှင့် ဆွေစဉ်မျိုးဆက် စိစစ်ရေးစနစ်',
           debugShowCheckedModeBanner: false,
           themeMode: controller.themeMode,
           theme: _buildLightTheme(),

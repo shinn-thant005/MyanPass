@@ -85,7 +85,8 @@ void main() {
     final graph = GraphResponse.fromJson(json);
     final node = graph.nodes.single;
     expect(graph.viewMode, ViewMode.profession);
-    expect(node.projectedPrimaryLabel(ViewMode.standard), 'U Kyaw Zin');
+    expect(node.projectedPrimaryLabel(ViewMode.standard), 'ဦးကျော်ဇင်');
+    expect(node.projectedSecondaryLabel(ViewMode.standard), 'U Kyaw Zin');
     expect(node.projectedPrimaryLabel(ViewMode.profession), 'Electrical Engineer');
     expect(node.projectedPrimaryLabel(ViewMode.city), 'Mandalay');
     expect(node.projectedPrimaryLabel(ViewMode.originCity), 'Yangon');
@@ -151,9 +152,9 @@ void main() {
   });
 
   test('AiStatus wire mapping matches backend and ai-contract.json', () {
-    expect(AiStatus.fromWire('LOCAL_RULE_ENGINE').badgeLabel, 'LOCAL RULE ENGINE');
-    expect(AiStatus.fromWire('FASTAPI_AI_CONNECTED').badgeLabel, 'FASTAPI AI CONNECTED');
-    expect(AiStatus.fromWire('DEGRADED').badgeLabel, 'DEGRADED');
+    expect(AiStatus.fromWire('LOCAL_RULE_ENGINE').badgeLabel, 'စည်းမျဉ်းအခြေခံ အင်ဂျင်');
+    expect(AiStatus.fromWire('FASTAPI_AI_CONNECTED').badgeLabel, 'AI စနစ် ချိတ်ဆက်ပြီး');
+    expect(AiStatus.fromWire('DEGRADED').badgeLabel, 'အရန်စနစ်ဖြင့် လုပ်ဆောင်နေသည်');
   });
 
   test('Standalone citizen without householdId or NRC parses and lays out cleanly', () {
@@ -298,7 +299,7 @@ void main() {
     });
 
     expect(mother.effectiveDeceased, isTrue);
-    expect(mother.compactLifespanOrAge, '1940–2021 · Age 81');
+    expect(mother.compactLifespanOrAge, '1940–2021 · အသက် 81');
     expect(father.compactLifespanOrAge, '68 yrs');
 
     final layout = computeTidyGenogramLayout([father, mother, child], const Offset(1700, 1200));
@@ -332,7 +333,14 @@ void main() {
   test('AppSection exposes all 6 sidebar destinations', () {
     expect(
       AppSection.values.map((s) => s.title).toList(),
-      ['AI Chat', 'Records', 'Scan & Add', 'Linkage Graph', 'Cross-Check', 'History'],
+      [
+        'AI စကားပြောခန်း',
+        'မှတ်တမ်းများ',
+        'စကင်ဖတ်ပြီး ထည့်မည်',
+        'ဆက်စပ်မှုပြဇယား',
+        'တိုက်ဆိုင်စစ်ဆေးမှု',
+        'စစ်ဆေးမှုမှတ်တမ်း',
+      ],
     );
   });
 

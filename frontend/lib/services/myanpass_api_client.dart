@@ -44,7 +44,7 @@ class MyanPassApiClient {
     try {
       final response = await _dio.get<Map<String, dynamic>>('/api/v1/health');
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty health response from backend.');
+      if (data == null) throw ApiClientException('ကျန်းမာရေးစစ်ဆေးမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return SystemStatus.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -87,7 +87,7 @@ class MyanPassApiClient {
         queryParameters: queryParams,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty graph response from backend.');
+      if (data == null) throw ApiClientException('ဇယားဒေတာ တုံ့ပြန်ချက် မရရှိပါ။');
       return GraphResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -111,7 +111,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty relations response from backend.');
+      if (data == null) throw ApiClientException('ဆက်စပ်မှုဒေတာ တုံ့ပြန်ချက် မရရှိပါ။');
       return GraphResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -125,7 +125,7 @@ class MyanPassApiClient {
         data: {'prompt': prompt.trim()},
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty natural-language response.');
+      if (data == null) throw ApiClientException('AI မေးမြန်းမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return NlQueryResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -154,7 +154,7 @@ class MyanPassApiClient {
         data: body,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty cross-check response.');
+      if (data == null) throw ApiClientException('တိုက်ဆိုင်စစ်ဆေးမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return CrossCheckResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -183,7 +183,7 @@ class MyanPassApiClient {
         data: payload,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty create-household response.');
+      if (data == null) throw ApiClientException('အိမ်ထောင်စု အသစ်ဖန်တီးမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return HouseholdCreatedResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -197,7 +197,7 @@ class MyanPassApiClient {
         data: payload,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty update-household response.');
+      if (data == null) throw ApiClientException('အိမ်ထောင်စု ပြင်ဆင်မှု တုံ့ပြန်ချက် မရရှိပါ။');
       return HouseholdHeader.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -211,7 +211,7 @@ class MyanPassApiClient {
         data: payload,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty create-citizen response.');
+      if (data == null) throw ApiClientException('နိုင်ငံသား အသစ်ဖန်တီးမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -225,7 +225,7 @@ class MyanPassApiClient {
         data: payload,
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty update-citizen response.');
+      if (data == null) throw ApiClientException('နိုင်ငံသား ပြင်ဆင်မှု တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -247,7 +247,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty link-relation response.');
+      if (data == null) throw ApiClientException('ဆက်စပ်မှု ချိတ်ဆက်မှု တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -264,7 +264,7 @@ class MyanPassApiClient {
         queryParameters: {'relationType': relationType.wireValue},
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty unlink-relation response.');
+      if (data == null) throw ApiClientException('ချိတ်ဆက်မှု ဖြုတ်သိမ်းမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -289,7 +289,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty move-household response.');
+      if (data == null) throw ApiClientException('အိမ်ထောင်စု ပြောင်းရွှေ့မှု တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -310,7 +310,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty divorce response.');
+      if (data == null) throw ApiClientException('ကွာရှင်းမှတ်တမ်း တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -323,7 +323,7 @@ class MyanPassApiClient {
         '/api/v1/citizens/$memberId/history',
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty history response.');
+      if (data == null) throw ApiClientException('မှတ်တမ်းဟောင်း တုံ့ပြန်ချက် မရရှိပါ။');
       return CitizenHistory.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -348,7 +348,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty vital-status response.');
+      if (data == null) throw ApiClientException('အသက်ရှင်မှု အခြေအနေ တုံ့ပြန်ချက် မရရှိပါ။');
       return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -370,7 +370,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty household search response.');
+      if (data == null) throw ApiClientException('အိမ်ထောင်စု ရှာဖွေမှု တုံ့ပြန်ချက် မရရှိပါ။');
       return PageResponse.fromJson(data, HouseholdSummary.fromJson);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -412,7 +412,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty household records response.');
+      if (data == null) throw ApiClientException('အိမ်ထောင်စုမှတ်တမ်း တုံ့ပြန်ချက် မရရှိပါ။');
       return PageResponse.fromJson(data, HouseholdSummary.fromJson);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -467,7 +467,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty citizen records response.');
+      if (data == null) throw ApiClientException('နိုင်ငံသားမှတ်တမ်း တုံ့ပြန်ချက် မရရှိပါ။');
       return PageResponse.fromJson(data, MemberNode.fromJson);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -495,7 +495,7 @@ class MyanPassApiClient {
         },
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty verification history response.');
+      if (data == null) throw ApiClientException('စစ်ဆေးမှုမှတ်တမ်း တုံ့ပြန်ချက် မရရှိပါ။');
       return PageResponse.fromJson(data, VerificationHistorySummary.fromJson);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -506,7 +506,7 @@ class MyanPassApiClient {
     try {
       final response = await _dio.get<Map<String, dynamic>>('/api/v1/verify/history/$id');
       final data = response.data;
-      if (data == null) throw ApiClientException('Empty verification history detail response.');
+      if (data == null) throw ApiClientException('စစ်ဆေးမှုမှတ်တမ်း အသေးစိတ် တုံ့ပြန်ချက် မရရှိပါ။');
       return VerificationHistoryDetail.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -529,18 +529,18 @@ class MyanPassApiClient {
     if (error.type == DioExceptionType.connectionError ||
         error.type == DioExceptionType.connectionTimeout) {
       return ApiClientException(
-        'Cannot reach Spring Boot API at ${_dio.options.baseUrl}. Start PostgreSQL and the backend first.',
+        'နောက်ခံ API (${_dio.options.baseUrl}) သို့ ချိတ်ဆက်၍ မရပါ။ PostgreSQL နှင့် Backend ဆာဗာကို ဦးစွာ စတင်ပါ။',
         errorCode: 'BACKEND_UNREACHABLE',
       );
     }
     if (error.type == DioExceptionType.receiveTimeout) {
       return ApiClientException(
-        'Request timed out waiting for the verification API.',
+        'စိစစ်ရေး API ထံမှ တုံ့ပြန်မှု စောင့်ဆိုင်းချိန် ကျော်လွန်သွားပါသည်။',
         errorCode: 'TIMEOUT',
       );
     }
     return ApiClientException(
-      error.message ?? 'Unexpected network error.',
+      error.message ?? 'မမျှော်လင့်ထားသော ကွန်ရက်အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။',
       statusCode: error.response?.statusCode,
     );
   }

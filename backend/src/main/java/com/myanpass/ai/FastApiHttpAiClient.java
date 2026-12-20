@@ -68,7 +68,9 @@ public class FastApiHttpAiClient implements AiClientPort {
                     fallback.explanation() + " (FastAPI unreachable — degraded fallback active.)",
                     fallback.confidence(),
                     AiStatus.DEGRADED,
-                    fallback.filters()
+                    fallback.filters(),
+                    fallback.action(),
+                    fallback.displayFields()
             );
         }
     }
@@ -82,24 +84,24 @@ public class FastApiHttpAiClient implements AiClientPort {
         String targetValue = clean(response.targetValue());
 
         if (targetValue != null) {
+            String translatedTarget = IdentifierNormalizer.translateMyanmarDigits(targetValue);
             switch (targetType) {
-                case "household", "hh", "serial", "serial_number" -> serialNumber = normalizeHouseholdSerial(targetValue);
-                case "nrc", "nrc_number" -> nrcNumber = targetValue.replace(" ", "");
-                case "uid", "uid_number" -> uidNumber = targetValue.replace(" ", "");
+                case "household", "hh", "serial", "serial_number" ->
+                        serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
+                case "nrc", "nrc_number" -> nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                case "uid", "uid_number" -> uidNumber = targetValue.replaceAll("\\s+", "");
                 case "citizen", "person", "member" -> {
-                    if (targetValue.contains("/")) {
-                        nrcNumber = targetValue.replace(" ", "");
-                    } else if (targetValue.toUpperCase(Locale.ROOT).startsWith("UID")) {
-                        uidNumber = targetValue.replace(" ", "");
+                    if (translatedTarget.contains("/")) {
+                        nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                    } else if (translatedTarget.toUpperCase(Locale.ROOT).startsWith("UID")) {
+                        uidNumber = targetValue.replaceAll("\\s+", "");
                     }
                 }
                 default -> {
-                    if (targetValue.toUpperCase(Locale.ROOT).startsWith("HH-")) {
-                        serialNumber = normalizeHouseholdSerial(targetValue);
-                    } else if (targetValue.contains("/")) {
-                        nrcNumber = targetValue.replace(" ", "");
-                    } else if (targetValue.matches("\\d+")) {
-                        serialNumber = normalizeHouseholdSerial(targetValue);
+                    if (IdentifierNormalizer.isHouseholdSerialLike(targetValue)) {
+                        serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
+                    } else if (translatedTarget.contains("/")) {
+                        nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
                     }
                 }
             }
@@ -114,7 +116,14 @@ public class FastApiHttpAiClient implements AiClientPort {
             serialNumber = local.serialNumber();
         }
 
-        ViewMode viewMode = resolveViewMode(response.displayFields());
+        List<String> displayFields = response.displayFields() == null
+                ? List.of()
+                : response.displayFields().stream()
+                        .filter(f -> f != null && !f.isBlank())
+                        .map(String::trim)
+                        .toList();
+        String action = clean(response.action()) != null ? clean(response.action()) : "family_tree";
+        ViewMode viewMode = resolveViewMode(displayFields);
         int boundedDegree = response.degree() == null
                 ? 2
                 : Math.max(1, Math.min(3, response.degree()));
@@ -125,11 +134,10 @@ public class FastApiHttpAiClient implements AiClientPort {
             explanation = clean(response.clarificationReason());
             confidence = 0.45;
         } else {
-            String actionLabel = clean(response.action()) != null ? clean(response.action()) : "query";
             String targetLabel = serialNumber != null
                     ? serialNumber
                     : (nrcNumber != null ? nrcNumber : (uidNumber != null ? uidNumber : "unspecified target"));
-            explanation = "Local AI parsed '" + actionLabel + "' for " + targetLabel
+            explanation = "Local AI parsed '" + action + "' for " + targetLabel
                     + " (" + viewMode.name() + ", " + boundedDegree + "°).";
             confidence = 0.92;
         }
@@ -145,7 +153,9 @@ public class FastApiHttpAiClient implements AiClientPort {
                 explanation,
                 confidence,
                 AiStatus.FASTAPI_AI_CONNECTED,
-                filters
+                filters,
+                action,
+                displayFields
         );
     }
 
@@ -180,20 +190,6 @@ public class FastApiHttpAiClient implements AiClientPort {
             }
         }
         return ViewMode.STANDARD;
-    }
-
-    private String normalizeHouseholdSerial(String raw) {
-        String trimmed = raw.trim().toUpperCase(Locale.ROOT);
-        if (trimmed.startsWith("HH-")) {
-            return trimmed;
-        }
-        if (trimmed.startsWith("HH") && trimmed.length() > 2 && Character.isDigit(trimmed.charAt(2))) {
-            return "HH-" + trimmed.substring(2);
-        }
-        if (trimmed.matches("\\d+")) {
-            return "HH-" + trimmed;
-        }
-        return trimmed;
     }
 
     private String normalize(String value) {

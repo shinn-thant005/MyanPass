@@ -54,6 +54,74 @@ class MockRuleBasedAiClientTest {
     }
 
     @Test
+    void parseIntent_normalizesMyanmarDigitSerialAndDetectsCrossCheckAction() {
+        ParsedIntentDto mmResult = client.parseIntent("အိမ်ထောင်စုအမှတ် ၁၀၁ ကွဲလွဲချက် စစ်ပေးပါ");
+        assertThat(mmResult.serialNumber()).isEqualTo("HH-101");
+        assertThat(mmResult.action()).isEqualTo("cross_check");
+
+        ParsedIntentDto enResult = client.parseIntent("Please verify anomaly for 12/TaMaNa (Ei) 142856");
+        assertThat(enResult.nrcNumber()).isEqualTo("12/TaMaNa(E)142856");
+        assertThat(enResult.action()).isEqualTo("cross_check");
+
+        ParsedIntentDto spaceCrossCheck = client.parseIntent("Run cross check for HH-102");
+        assertThat(spaceCrossCheck.serialNumber()).isEqualTo("HH-102");
+        assertThat(spaceCrossCheck.action()).isEqualTo("cross_check");
+    }
+
+    @Test
+    void parseIntent_acceptsBurmeseAndSlashForm66Serials() {
+        ParsedIntentDto mmSerial = client.parseIntent("တမန-014825 မိသားစုဇယား ပြပါ");
+        assertThat(mmSerial.serialNumber()).isEqualTo("တမန-၀၁၄၈၂၅");
+
+        ParsedIntentDto mmNativeDigits = client.parseIntent("တမန-၀၁၄၈၂၅ ကွဲလွဲချက် စစ်ပေးပါ");
+        assertThat(mmNativeDigits.serialNumber()).isEqualTo("တမန-၀၁၄၈၂၅");
+        assertThat(mmNativeDigits.action()).isEqualTo("cross_check");
+
+        ParsedIntentDto slashSerial = client.parseIntent("Show tree for 12/TMN-004512");
+        assertThat(slashSerial.serialNumber()).isEqualTo("12/TMN-004512");
+    }
+
+    @Test
+    void crossCheck_detectsBurmeseHonorificVariationAndFatherConflict() {
+        HouseholdHeaderDto hh1 = header(1L, "တမန-၀၁၄၈၂၅");
+        HouseholdHeaderDto hh2 = header(2L, "မအမ-၀၁၂၃၀၄");
+        HouseholdHeaderDto hh3 = header(3L, "ပမန-၀၀၈၇၁၁");
+
+        MemberNodeDto father = new MemberNodeDto(
+                1L, 1L, "တမန-၀၁၄၈၂၅", 1, 0, "ဦးအောင်မင်း", "U Aung Min", "ဦးအောင်မင်း", "U Aung Min", null,
+                (short) 12, (short) 4, (short) 1958, LocalDate.of(1958, 4, 12), "M",
+                "ဦးဘရွှေ", null, null, null, null, "အိမ်ထောင်ဦးစီး", "အင်ဂျင်နီယာ",
+                null, null, null, null, "ဗမာ", "မြန်မာ", "ဗုဒ္ဓ", null,
+                null, "ရန်ကုန်", "ပဲခူး", RecordStatus.ACTIVE, null, hh1
+        );
+        MemberNodeDto sonHonorific = new MemberNodeDto(
+                8L, 2L, "မအမ-၀၁၂၃၀၄", 1, 1, "ဦးကျော်ဇင်", "U Kyaw Zin", "ဦးကျော်ဇင်", "U Kyaw Zin", null,
+                (short) 19, (short) 1, (short) 1988, LocalDate.of(1988, 1, 19), "M",
+                "မောင်အောင်မင်း", 1L, null, null, null, "အိမ်ထောင်ဦးစီး", "လျှပ်စစ်အင်ဂျင်နီယာ",
+                null, null, null, null, "ဗမာ", "မြန်မာ", "ဗုဒ္ဓ", null,
+                null, "မန္တလေး", "ရန်ကုန်", RecordStatus.ACTIVE, null, hh2
+        );
+        MemberNodeDto daughterConflict = new MemberNodeDto(
+                13L, 3L, "ပမန-၀၀၈၇၁၁", 1, 1, "ဒေါ်စုမြတ်နိုး", "Daw Su Myat Noe", "ဒေါ်စုမြတ်နိုး", "Daw Su Myat Noe", null,
+                (short) 5, (short) 7, (short) 1992, LocalDate.of(1992, 7, 5), "F",
+                "ဦးတင့်လွင်", 1L, null, null, null, "အိမ်ထောင်ဦးစီး", "သူနာပြု",
+                null, null, null, null, "ဗမာ", "မြန်မာ", "ဗုဒ္ဓ", null,
+                null, "နေပြည်တော်", "ရန်ကုန်", RecordStatus.ACTIVE, null, hh3
+        );
+
+        GraphResponseDto graph = new GraphResponseDto(
+                "serial=တမန-၀၁၄၈၂၅", ViewMode.STANDARD, 2, 3,
+                List.of(father, sonHonorific, daughterConflict), List.of()
+        );
+        CrossCheckResponseDto report = client.crossCheck(graph);
+
+        assertThat(report.findings()).extracting("code").contains(
+                "HONORIFIC_VARIATION",
+                "FATHER_NAME_CONFLICT"
+        );
+    }
+
+    @Test
     void crossCheck_detectsAllThreeSeededAnomalyTypes() {
         HouseholdHeaderDto hh101 = header(1L, "HH-101");
         HouseholdHeaderDto hh102 = header(2L, "HH-102");

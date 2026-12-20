@@ -1,5 +1,6 @@
 package com.myanpass.service;
 
+import com.myanpass.ai.IdentifierNormalizer;
 import com.myanpass.domain.EdgeType;
 import com.myanpass.domain.Household;
 import com.myanpass.domain.HouseholdMember;
@@ -90,6 +91,21 @@ public class HouseholdGraphService {
             String actor,
             boolean writeAudit
     ) {
+        return getHouseholdTree(nrc, uid, serialNumber, degree, viewMode, includeHistory, actor, writeAudit, null);
+    }
+
+    @Transactional
+    public GraphResponseDto getHouseholdTree(
+            String nrc,
+            String uid,
+            String serialNumber,
+            int degree,
+            ViewMode viewMode,
+            boolean includeHistory,
+            String actor,
+            boolean writeAudit,
+            List<String> displayFields
+    ) {
         if (degree < 0 || degree > 3) {
             throw new InvalidQueryException("degree must be between 0 and 3.");
         }
@@ -116,7 +132,7 @@ public class HouseholdGraphService {
             rootRef = "uid=" + seed.getUidNumber();
             memberDepths = graphQueryRepository.traverseFromMember(seed.getId(), degree);
         } else {
-            Household seed = householdRepository.findBySerialNumberIgnoreCase(cleanSerial)
+            Household seed = findHouseholdBySerialFlexible(cleanSerial)
                     .orElseThrow(() -> new ResourceNotFoundException("No household found with serialNumber '" + cleanSerial + "'."));
             rootRef = "serial=" + seed.getSerialNumber();
             memberDepths = graphQueryRepository.traverseFromHousehold(seed.getId(), degree);
@@ -141,12 +157,12 @@ public class HouseholdGraphService {
             if (m.getHousehold() != null) {
                 householdIds.add(m.getHousehold().getId());
             }
-            nodes.add(mapper.toNodeDto(m, memberDepths.getOrDefault(m.getId(), 0), effectiveMode));
+            nodes.add(mapper.toNodeDto(m, memberDepths.getOrDefault(m.getId(), 0), effectiveMode, displayFields));
         }
 
         List<GraphEdgeDto> edges = buildEdges(members, memberById);
         if (includeHistory) {
-            appendHistory(members, memberById, nodes, edges, householdIds, effectiveMode);
+            appendHistory(members, memberById, nodes, edges, householdIds, effectiveMode, displayFields);
         }
 
         if (writeAudit) {
@@ -272,7 +288,7 @@ public class HouseholdGraphService {
 
         List<GraphEdgeDto> edges = buildEdges(members, collected);
         if (includeHistory) {
-            appendHistory(members, collected, nodes, edges, householdIds, effectiveMode);
+            appendHistory(members, collected, nodes, edges, householdIds, effectiveMode, null);
         }
         String rootRef = "citizen=" + anchor.getId() + ",dir=" + effectiveDir.name();
         auditService.record(actor, "CITIZEN_RELATIONS_QUERY",
@@ -288,7 +304,8 @@ public class HouseholdGraphService {
             List<MemberNodeDto> nodes,
             List<GraphEdgeDto> edges,
             Set<Long> householdIds,
-            ViewMode viewMode
+            ViewMode viewMode,
+            List<String> displayFields
     ) {
         if (members.isEmpty()) {
             return;
@@ -316,7 +333,7 @@ public class HouseholdGraphService {
                 if (ex.getHousehold() != null) {
                     householdIds.add(ex.getHousehold().getId());
                 }
-                nodes.add(mapper.toNodeDto(ex, 1, viewMode));
+                nodes.add(mapper.toNodeDto(ex, 1, viewMode, displayFields));
             }
         }
         for (MaritalRelationshipHistory rel : formerMarriages) {
@@ -428,7 +445,7 @@ public class HouseholdGraphService {
                 continue;
             }
             HouseholdMember anchor = hhMembers.stream()
-                    .filter(m -> "Head".equalsIgnoreCase(m.getRelationshipToHead()))
+                    .filter(m -> isHeadRole(m.getRelationshipToHead()))
                     .findFirst()
                     .orElse(hhMembers.get(0));
             for (HouseholdMember m : hhMembers) {
@@ -486,6 +503,27 @@ public class HouseholdGraphService {
         if (emittedKeys.add(key)) {
             edges.add(new GraphEdgeDto(sourceId, targetId, edgeType, label, crossHousehold));
         }
+    }
+
+    private java.util.Optional<Household> findHouseholdBySerialFlexible(String rawSerial) {
+        String normalized = IdentifierNormalizer.normalizeHouseholdSerial(rawSerial);
+        if (normalized == null) {
+            return java.util.Optional.empty();
+        }
+        return householdRepository.findBySerialNumberIgnoreCase(rawSerial)
+                .or(() -> householdRepository.findBySerialNumberIgnoreCase(normalized))
+                .or(() -> householdRepository.findBySerialNumberIgnoreCase(
+                        IdentifierNormalizer.translateMyanmarDigits(normalized)))
+                .or(() -> householdRepository.findBySerialNumberIgnoreCase(
+                        IdentifierNormalizer.toMyanmarDigits(normalized)));
+    }
+
+    private boolean isHeadRole(String relationshipToHead) {
+        if (relationshipToHead == null) {
+            return false;
+        }
+        String trimmed = relationshipToHead.trim();
+        return "Head".equalsIgnoreCase(trimmed) || "အိမ်ထောင်ဦးစီး".equals(trimmed);
     }
 
     private String clean(String value) {

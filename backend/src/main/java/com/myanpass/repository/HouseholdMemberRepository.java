@@ -33,10 +33,10 @@ public interface HouseholdMemberRepository
     List<Object[]> countMembersByHouseholdIds(@Param("householdIds") Collection<Long> householdIds);
 
     @Query("""
-            SELECT m.household.id, m.fullNameEn
+            SELECT m.household.id, COALESCE(NULLIF(TRIM(m.fullNameMm), ''), m.fullNameEn)
             FROM HouseholdMember m
             WHERE m.household.id IN :householdIds
-              AND LOWER(m.relationshipToHead) = 'head'
+              AND (LOWER(m.relationshipToHead) = 'head' OR m.relationshipToHead = 'အိမ်ထောင်ဦးစီး')
             ORDER BY m.srNo ASC
             """)
     List<Object[]> findHeadNamesByHouseholdIds(@Param("householdIds") Collection<Long> householdIds);

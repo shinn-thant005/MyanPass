@@ -1,8 +1,8 @@
 enum ViewMode {
-  standard('STANDARD', 'Standard'),
-  profession('PROFESSION', 'Profession'),
-  city('CITY', 'Current City'),
-  originCity('ORIGIN_CITY', 'Origin City');
+  standard('STANDARD', 'ပုံမှန်'),
+  profession('PROFESSION', 'အလုပ်အကိုင်'),
+  city('CITY', 'လက်ရှိနေထိုင်ရာမြို့'),
+  originCity('ORIGIN_CITY', 'ဇာတိမြို့');
 
   const ViewMode(this.wireValue, this.label);
 
@@ -18,9 +18,9 @@ enum ViewMode {
 }
 
 enum AiStatus {
-  localRuleEngine('LOCAL_RULE_ENGINE', 'LOCAL RULE ENGINE'),
-  fastApiConnected('FASTAPI_AI_CONNECTED', 'FASTAPI AI CONNECTED'),
-  degraded('DEGRADED', 'DEGRADED');
+  localRuleEngine('LOCAL_RULE_ENGINE', 'စည်းမျဉ်းအခြေခံ အင်ဂျင်'),
+  fastApiConnected('FASTAPI_AI_CONNECTED', 'AI စနစ် ချိတ်ဆက်ပြီး'),
+  degraded('DEGRADED', 'အရန်စနစ်ဖြင့် လုပ်ဆောင်နေသည်');
 
   const AiStatus(this.wireValue, this.badgeLabel);
 
@@ -36,10 +36,10 @@ enum AiStatus {
 }
 
 enum Severity {
-  low('LOW', 'LOW'),
-  medium('MEDIUM', 'MEDIUM'),
-  high('HIGH', 'HIGH'),
-  critical('CRITICAL', 'CRITICAL');
+  low('LOW', 'နိမ့်'),
+  medium('MEDIUM', 'အလတ်'),
+  high('HIGH', 'မြင့်'),
+  critical('CRITICAL', 'အရေးကြီး');
 
   const Severity(this.wireValue, this.label);
 
@@ -68,13 +68,13 @@ enum Severity {
 }
 
 enum EdgeType {
-  fatherOf('FATHER_OF', 'Father'),
-  motherOf('MOTHER_OF', 'Mother'),
-  spouseOf('SPOUSE_OF', 'Spouse'),
-  sameHousehold('SAME_HOUSEHOLD', 'Same HH'),
-  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'Cross-HH'),
-  formerSpouseOf('FORMER_SPOUSE_OF', 'Divorced'),
-  previousHouseholdLink('PREVIOUS_HOUSEHOLD_LINK', 'Prev. HH');
+  fatherOf('FATHER_OF', 'ဖခင်'),
+  motherOf('MOTHER_OF', 'မိခင်'),
+  spouseOf('SPOUSE_OF', 'အိမ်ထောင်ဖက်'),
+  sameHousehold('SAME_HOUSEHOLD', 'တူညီအိမ်ထောင်စု'),
+  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'အိမ်ထောင်စုဖြတ်ကျော်'),
+  formerSpouseOf('FORMER_SPOUSE_OF', 'ကွာရှင်းပြီး'),
+  previousHouseholdLink('PREVIOUS_HOUSEHOLD_LINK', 'ယခင်အိမ်ထောင်စု');
 
   const EdgeType(this.wireValue, this.label);
 
@@ -93,9 +93,9 @@ enum EdgeType {
 }
 
 enum RecordStatus {
-  active('ACTIVE', 'Active'),
-  movedOut('MOVED_OUT', 'Moved Out'),
-  deceased('DECEASED', 'Deceased');
+  active('ACTIVE', ''),
+  movedOut('MOVED_OUT', 'ပြောင်းရွှေ့ထွက်ခွာ'),
+  deceased('DECEASED', 'ကွယ်လွန်');
 
   const RecordStatus(this.wireValue, this.label);
 
@@ -111,8 +111,8 @@ enum RecordStatus {
 }
 
 enum LookupType {
-  nrc('NRC', 'e.g. 12/TaMaNa(N)142856'),
-  serialNumber('Household Serial', 'e.g. HH-101');
+  nrc('မှတ်ပုံတင်', 'ဥပမာ - 12/TaMaNa(N)142856'),
+  serialNumber('အိမ်ထောင်စုအမှတ်စဉ်', 'ဥပမာ - HH-101');
 
   const LookupType(this.label, this.hint);
 
@@ -121,11 +121,11 @@ enum LookupType {
 }
 
 enum RelationDirection {
-  up('UP', 'Parents'),
-  down('DOWN', 'Children'),
-  left('LEFT', 'Spouse / Siblings'),
-  right('RIGHT', 'Linked Household'),
-  all('ALL', 'All Relations');
+  up('UP', 'မိဘများ'),
+  down('DOWN', 'သားသမီးများ'),
+  left('LEFT', 'အိမ်ထောင်ဖက် / မောင်နှမများ'),
+  right('RIGHT', 'ဆက်စပ်အိမ်ထောင်စု'),
+  all('ALL', 'ဆက်စပ်မှုအားလုံး');
 
   const RelationDirection(this.wireValue, this.tooltip);
 
@@ -134,9 +134,9 @@ enum RelationDirection {
 }
 
 enum RelationType {
-  father('FATHER', 'Father'),
-  mother('MOTHER', 'Mother'),
-  spouse('SPOUSE', 'Spouse');
+  father('FATHER', 'ဖခင်'),
+  mother('MOTHER', 'မိခင်'),
+  spouse('SPOUSE', 'အိမ်ထောင်ဖက်');
 
   const RelationType(this.wireValue, this.label);
 
@@ -145,8 +145,8 @@ enum RelationType {
 }
 
 enum CanvasDisplayMode {
-  genogram('Genogram'),
-  cards('Cards');
+  genogram('မျိုးဆက်ပြပုံ'),
+  cards('ကတ်ပုံစံ');
 
   const CanvasDisplayMode(this.label);
 
@@ -154,12 +154,12 @@ enum CanvasDisplayMode {
 }
 
 enum AppSection {
-  aiChat('AI Chat'),
-  records('Records'),
-  scanAdd('Scan & Add'),
-  linkageGraph('Linkage Graph'),
-  crossCheck('Cross-Check'),
-  history('History');
+  aiChat('AI စကားပြောခန်း'),
+  records('မှတ်တမ်းများ'),
+  scanAdd('စကင်ဖတ်ပြီး ထည့်မည်'),
+  linkageGraph('ဆက်စပ်မှုပြဇယား'),
+  crossCheck('တိုက်ဆိုင်စစ်ဆေးမှု'),
+  history('စစ်ဆေးမှုမှတ်တမ်း');
 
   const AppSection(this.title);
 
@@ -167,9 +167,9 @@ enum AppSection {
 }
 
 enum HouseholdRecordStatus {
-  active('ACTIVE', 'Active'),
-  movedOut('MOVED_OUT', 'Moved Out'),
-  archived('ARCHIVED', 'Archived');
+  active('ACTIVE', ''),
+  movedOut('MOVED_OUT', 'ပြောင်းရွှေ့ထွက်ခွာ'),
+  archived('ARCHIVED', 'သိမ်းဆည်းထားသည်');
 
   const HouseholdRecordStatus(this.wireValue, this.label);
 
@@ -185,9 +185,9 @@ enum HouseholdRecordStatus {
 }
 
 enum MaritalStatusFilter {
-  current('CURRENT', 'Married'),
-  divorced('DIVORCED', 'Divorced'),
-  widowed('WIDOWED', 'Widowed');
+  current('CURRENT', 'အိမ်ထောင်ရှိ'),
+  divorced('DIVORCED', 'ကွာရှင်းပြီး'),
+  widowed('WIDOWED', 'မုဆိုးဖို/မုဆိုးမ');
 
   const MaritalStatusFilter(this.wireValue, this.label);
 
@@ -196,8 +196,8 @@ enum MaritalStatusFilter {
 }
 
 enum MembershipStatusFilter {
-  current('CURRENT', 'Current Member'),
-  previous('PREVIOUS', 'Previous Member');
+  current('CURRENT', 'လက်ရှိ အိမ်ထောင်စုဝင်'),
+  previous('PREVIOUS', 'ယခင် အိမ်ထောင်စုဝင်');
 
   const MembershipStatusFilter(this.wireValue, this.label);
 
@@ -206,9 +206,9 @@ enum MembershipStatusFilter {
 }
 
 enum VerificationStatus {
-  completed('COMPLETED', 'Completed'),
-  degraded('DEGRADED', 'Degraded'),
-  failed('FAILED', 'Failed');
+  completed('COMPLETED', 'ပြီးစီး'),
+  degraded('DEGRADED', 'အရန်စနစ်'),
+  failed('FAILED', 'မအောင်မြင်');
 
   const VerificationStatus(this.wireValue, this.label);
 
