@@ -37,7 +37,7 @@ app:
     mode: ${APP_AI_MODE:mock}
     base-url: ${APP_AI_BASE_URL:http://localhost:8000}
     fastapi-base-url: ${APP_AI_FASTAPI_BASE_URL:${APP_AI_BASE_URL:http://localhost:8000}}
-    timeout-ms: ${APP_AI_TIMEOUT_MS:5000}
+    timeout-ms: ${APP_AI_TIMEOUT_MS:45000}
     extract-timeout-ms: ${APP_AI_EXTRACT_TIMEOUT_MS:120000}
     internal-service-key: ${APP_AI_SERVICE_KEY:}
   cors:

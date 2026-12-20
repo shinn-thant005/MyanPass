@@ -1,4 +1,5 @@
 com\myanpass\dto\PageResponseDto.class
+com\myanpass\dto\QueryFilterDto.class
 com\myanpass\dto\DivorceRequestDto.class
 com\myanpass\service\DocumentExtractionService.class
 com\myanpass\config\AiClientConfig.class
@@ -14,6 +15,7 @@ com\myanpass\repository\HouseholdGraphQueryRepository.class
 com\myanpass\dto\CrossCheckRequestDto.class
 com\myanpass\dto\CrossCheckResponseDto.class
 com\myanpass\domain\RelationType.class
+com\myanpass\ai\FastApiHttpAiClient$TeammateQueryFilters.class
 com\myanpass\domain\EdgeType.class
 com\myanpass\ai\MockRuleBasedAiClient$1.class
 com\myanpass\domain\HouseholdMember.class

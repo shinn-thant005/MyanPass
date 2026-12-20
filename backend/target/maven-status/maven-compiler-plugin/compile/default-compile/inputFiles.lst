@@ -51,6 +51,7 @@ C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\NlQuery
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\NlQueryResponseDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\PageResponseDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\ParsedIntentDto.java
+C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\QueryFilterDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\SystemStatusDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\UpdateHouseholdRequestDto.java
 C:\Infomatik\My Projects\MyanPass\backend\src\main\java\com\myanpass\dto\UpdateMemberRequestDto.java

@@ -366,6 +366,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                                 isSelected: controller.selectedNode?.id == node.id,
                                 isDragging: controller.draggingNodeId == node.id,
                                 isDimmed: focusRelatedIds != null && !focusRelatedIds.contains(node.id),
+                                isAiMatch: controller.aiMatchedNodeIds.contains(node.id),
                                 isLinkSource: controller.activeLinkSourceId == node.id,
                                 isLinkTargetHovered: controller.linkingHoveredTargetNodeId == node.id,
                                 isAnyLinkActive: isLinking,
@@ -616,6 +617,7 @@ class _DraggableNodeWithHandles extends StatefulWidget {
     required this.isSelected,
     required this.isDragging,
     required this.isDimmed,
+    this.isAiMatch = false,
     required this.isLinkSource,
     required this.isLinkTargetHovered,
     required this.isAnyLinkActive,
@@ -655,6 +657,7 @@ class _DraggableNodeWithHandles extends StatefulWidget {
   final bool isSelected;
   final bool isDragging;
   final bool isDimmed;
+  final bool isAiMatch;
   final bool isLinkSource;
   final bool isLinkTargetHovered;
   final bool isAnyLinkActive;
@@ -779,6 +782,29 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                         color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                       ),
                     ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Highlight pill badge on nodes matched by an AI Chat attribute filter
+          if (widget.isAiMatch && !widget.isDragging)
+            Positioned(
+              top: widget.handlePad - 10,
+              left: widget.handlePad - 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: palette.accentTeal,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: const [BoxShadow(color: Color(0x300F172A), blurRadius: 3, offset: Offset(0, 1))],
+                ),
+                child: Text(
+                  'MATCH',
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w800,
+                    color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                   ),
                 ),
               ),
@@ -912,13 +938,28 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GenogramSymbol(
-            sex: node.sex,
-            isDeceased: isDeceased,
-            palette: palette,
-            isSelected: widget.isSelected,
-            isLinkTarget: widget.isLinkTargetHovered,
-            flaggedSeverity: widget.flaggedSeverity,
+          DecoratedBox(
+            decoration: widget.isAiMatch
+                ? BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: palette.accentTeal, width: 2.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: palette.accentTeal.withAlpha(85),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  )
+                : const BoxDecoration(),
+            child: GenogramSymbol(
+              sex: node.sex,
+              isDeceased: isDeceased,
+              palette: palette,
+              isSelected: widget.isSelected,
+              isLinkTarget: widget.isLinkTargetHovered,
+              flaggedSeverity: widget.flaggedSeverity,
+            ),
           ),
           const SizedBox(height: 3),
           Text(
@@ -988,11 +1029,13 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
         ? palette.accentTeal
         : (widget.isLinkSource
             ? palette.accentTeal
-            : (widget.flaggedSeverity != null
-                ? palette.severityAccent(widget.flaggedSeverity!)
-                : (widget.isSelected
-                    ? palette.accent
-                    : (isDeceased ? palette.deceasedBorder : palette.border))));
+            : (widget.isAiMatch
+                ? palette.accentTeal
+                : (widget.flaggedSeverity != null
+                    ? palette.severityAccent(widget.flaggedSeverity!)
+                    : (widget.isSelected
+                        ? palette.accent
+                        : (isDeceased ? palette.deceasedBorder : palette.border)))));
     final bgColor = widget.isLinkTargetHovered
         ? palette.linkTargetBg
         : (widget.flaggedSeverity != null
@@ -1012,7 +1055,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: borderColor,
-          width: (widget.isSelected || widget.flaggedSeverity != null || widget.isLinkTargetHovered) ? 2.2 : 1.15,
+          width: (widget.isSelected || widget.isAiMatch || widget.flaggedSeverity != null || widget.isLinkTargetHovered) ? 2.2 : 1.15,
         ),
         boxShadow: [
           BoxShadow(

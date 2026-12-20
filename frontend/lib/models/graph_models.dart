@@ -443,6 +443,32 @@ class GraphResponse {
   }
 }
 
+class QueryFilter {
+  const QueryFilter({
+    this.profession,
+    this.currentCity,
+    this.originCity,
+    this.sex,
+    this.recordStatus,
+  });
+
+  final String? profession;
+  final String? currentCity;
+  final String? originCity;
+  final String? sex;
+  final String? recordStatus;
+
+  factory QueryFilter.fromJson(Map<String, dynamic> json) {
+    return QueryFilter(
+      profession: json['profession'] as String?,
+      currentCity: json['currentCity'] as String?,
+      originCity: json['originCity'] as String?,
+      sex: json['sex'] as String?,
+      recordStatus: json['recordStatus'] as String?,
+    );
+  }
+}
+
 class ParsedIntent {
   const ParsedIntent({
     this.nrcNumber,
@@ -453,6 +479,7 @@ class ParsedIntent {
     required this.explanation,
     required this.confidence,
     required this.aiStatus,
+    this.filters,
   });
 
   final String? nrcNumber;
@@ -463,6 +490,7 @@ class ParsedIntent {
   final String explanation;
   final double confidence;
   final AiStatus aiStatus;
+  final QueryFilter? filters;
 
   factory ParsedIntent.fromJson(Map<String, dynamic> json) {
     return ParsedIntent(
@@ -474,6 +502,9 @@ class ParsedIntent {
       explanation: (json['explanation'] as String?) ?? '',
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
       aiStatus: AiStatus.fromWire(json['aiStatus'] as String?),
+      filters: json['filters'] is Map<String, dynamic>
+          ? QueryFilter.fromJson(json['filters'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
@@ -486,6 +517,8 @@ class NlQueryResponse {
     required this.explanation,
     required this.aiStatus,
     required this.parsedIntent,
+    this.matchedNodeIds = const [],
+    this.filterSummary,
   });
 
   final GraphResponse graph;
@@ -494,6 +527,8 @@ class NlQueryResponse {
   final String explanation;
   final AiStatus aiStatus;
   final ParsedIntent parsedIntent;
+  final List<int> matchedNodeIds;
+  final String? filterSummary;
 
   factory NlQueryResponse.fromJson(Map<String, dynamic> json) {
     return NlQueryResponse(
@@ -503,6 +538,10 @@ class NlQueryResponse {
       explanation: (json['explanation'] as String?) ?? '',
       aiStatus: AiStatus.fromWire(json['aiStatus'] as String?),
       parsedIntent: ParsedIntent.fromJson(json['parsedIntent'] as Map<String, dynamic>),
+      matchedNodeIds: (json['matchedNodeIds'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      filterSummary: json['filterSummary'] as String?,
     );
   }
 }

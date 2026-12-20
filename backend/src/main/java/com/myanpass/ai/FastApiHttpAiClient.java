@@ -9,6 +9,7 @@ import com.myanpass.dto.CrossCheckFindingDto;
 import com.myanpass.dto.CrossCheckResponseDto;
 import com.myanpass.dto.GraphResponseDto;
 import com.myanpass.dto.ParsedIntentDto;
+import com.myanpass.dto.QueryFilterDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -66,7 +67,8 @@ public class FastApiHttpAiClient implements AiClientPort {
                     fallback.viewMode(),
                     fallback.explanation() + " (FastAPI unreachable — degraded fallback active.)",
                     fallback.confidence(),
-                    AiStatus.DEGRADED
+                    AiStatus.DEGRADED,
+                    fallback.filters()
             );
         }
     }
@@ -132,6 +134,8 @@ public class FastApiHttpAiClient implements AiClientPort {
             confidence = 0.92;
         }
 
+        QueryFilterDto filters = mapFilters(response.filters());
+
         return new ParsedIntentDto(
                 nrcNumber,
                 uidNumber,
@@ -140,8 +144,23 @@ public class FastApiHttpAiClient implements AiClientPort {
                 viewMode,
                 explanation,
                 confidence,
-                AiStatus.FASTAPI_AI_CONNECTED
+                AiStatus.FASTAPI_AI_CONNECTED,
+                filters
         );
+    }
+
+    private QueryFilterDto mapFilters(TeammateQueryFilters raw) {
+        if (raw == null) {
+            return null;
+        }
+        QueryFilterDto dto = new QueryFilterDto(
+                clean(raw.profession()),
+                clean(raw.currentCity()),
+                clean(raw.originCity()),
+                clean(raw.sex()),
+                clean(raw.recordStatus())
+        );
+        return dto.hasAnyFilter() ? dto : null;
     }
 
     private ViewMode resolveViewMode(List<String> displayFields) {
@@ -230,13 +249,24 @@ public class FastApiHttpAiClient implements AiClientPort {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TeammateQueryFilters(
+            String profession,
+            @JsonProperty("current_city") String currentCity,
+            @JsonProperty("origin_city") String originCity,
+            String sex,
+            @JsonProperty("record_status") String recordStatus
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private record TeammateQueryResponse(
             String action,
             @JsonProperty("target_type") String targetType,
             @JsonProperty("target_value") String targetValue,
             Integer degree,
             @JsonProperty("display_fields") List<String> displayFields,
-            @JsonProperty("clarification_reason") String clarificationReason
+            @JsonProperty("clarification_reason") String clarificationReason,
+            TeammateQueryFilters filters
     ) {
     }
 

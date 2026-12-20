@@ -277,6 +277,15 @@ class WorkstationController extends ChangeNotifier {
   ParsedIntent? lastParsedIntent;
   String? aiBannerText;
   bool isAiBannerVisible = false;
+  Set<int> aiMatchedNodeIds = {};
+  String? aiFilterSummary;
+
+  void clearAiFilter() {
+    if (aiMatchedNodeIds.isEmpty && aiFilterSummary == null) return;
+    aiMatchedNodeIds = {};
+    aiFilterSummary = null;
+    notifyListeners();
+  }
 
   String? _activeNrc;
   String? _activeUid;
@@ -335,7 +344,12 @@ class WorkstationController extends ChangeNotifier {
   }
 
   void clearSelection() {
-    if (selectedNode == null && selectedHousehold == null && selectedEdge == null && !isDrawerOpen) {
+    if (selectedNode == null &&
+        selectedHousehold == null &&
+        selectedEdge == null &&
+        !isDrawerOpen &&
+        aiMatchedNodeIds.isEmpty &&
+        aiFilterSummary == null) {
       return;
     }
     selectedNode = null;
@@ -343,14 +357,19 @@ class WorkstationController extends ChangeNotifier {
     selectedHousehold = null;
     selectedEdge = null;
     isDrawerOpen = false;
+    aiMatchedNodeIds = {};
+    aiFilterSummary = null;
     notifyListeners();
   }
 
   /// Strictly click-driven focus set: selected person + direct edges + 1-hop relatives.
-  /// Returns null when no person is selected so every node/edge renders at full opacity.
+  /// When no node is selected and an AI filter query matched nodes, highlights those
+  /// matches while dimming non-matching connector relatives.
   Set<int>? get activeFocusRelatedIds {
     final focusId = selectedNode?.id;
-    if (focusId == null || !_nodesById.containsKey(focusId)) return null;
+    if (focusId == null || !_nodesById.containsKey(focusId)) {
+      return aiMatchedNodeIds.isNotEmpty ? aiMatchedNodeIds : null;
+    }
     final focus = _nodesById[focusId]!;
     final related = <int>{focusId};
     if (focus.fatherId != null) related.add(focus.fatherId!);
@@ -545,6 +564,8 @@ class WorkstationController extends ChangeNotifier {
     infoMessage = null;
     isAiBannerVisible = false;
     aiBannerText = null;
+    aiMatchedNodeIds = {};
+    aiFilterSummary = null;
     lastParsedIntent = null;
     crossCheckReport = null;
     selectedEdge = null;
@@ -605,6 +626,8 @@ class WorkstationController extends ChangeNotifier {
       lastParsedIntent = result.parsedIntent;
       aiBannerText = result.explanation;
       isAiBannerVisible = true;
+      aiMatchedNodeIds = result.matchedNodeIds.toSet();
+      aiFilterSummary = result.filterSummary;
       _activeNrc = result.parsedIntent.nrcNumber;
       _activeUid = result.parsedIntent.uidNumber;
       _activeSerial = result.parsedIntent.serialNumber;
@@ -612,12 +635,15 @@ class WorkstationController extends ChangeNotifier {
 
       _replaceCanvasWith(result.graph.nodes, result.graph.edges);
       isDrawerOpen = false;
+      final summaryLine = (result.filterSummary != null && result.filterSummary!.isNotEmpty)
+          ? '${result.explanation}\n${result.filterSummary!}'
+          : (result.explanation.isNotEmpty
+              ? result.explanation
+              : 'Loaded ${result.graph.nodes.length} citizen record(s).');
       chatEntries.add(
         ChatEntry(
           isUser: false,
-          text: result.explanation.isNotEmpty
-              ? result.explanation
-              : 'Loaded ${result.graph.nodes.length} citizen record(s).',
+          text: summaryLine,
           aiStatus: result.aiStatus,
           nodeCount: result.graph.nodes.length,
           edgeCount: result.graph.edges.length,
@@ -1388,6 +1414,8 @@ class WorkstationController extends ChangeNotifier {
     lastParsedIntent = null;
     aiBannerText = null;
     isAiBannerVisible = false;
+    aiMatchedNodeIds = {};
+    aiFilterSummary = null;
     isDrawerOpen = false;
     errorMessage = null;
     infoMessage = null;

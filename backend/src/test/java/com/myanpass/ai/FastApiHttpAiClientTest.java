@@ -81,6 +81,42 @@ class FastApiHttpAiClientTest {
     }
 
     @Test
+    void parseIntent_mapsFiltersProfessionCleanly() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {
+                          "action": "attribute_hierarchy",
+                          "target_type": "nrc",
+                          "target_value": "12/TaMaNa(N)142856",
+                          "degree": 2,
+                          "display_fields": ["profession"],
+                          "clarification_reason": null,
+                          "filters": {
+                            "profession": "teacher",
+                            "current_city": null,
+                            "origin_city": null,
+                            "sex": null,
+                            "record_status": null
+                          }
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("Find all relatives with profession 'teacher' for NRC 12/TaMaNa(N)142856");
+
+        assertThat(result.nrcNumber()).isEqualTo("12/TaMaNa(N)142856");
+        assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
+        assertThat(result.filters()).isNotNull();
+        assertThat(result.filters().profession()).isEqualTo("teacher");
+        assertThat(result.filters().currentCity()).isNull();
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
+        server.verify();
+    }
+
+    @Test
     void parseIntent_fallsBackToDegradedMockWhenFastApiFails() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

@@ -9,6 +9,7 @@ import com.myanpass.dto.CrossCheckResponseDto;
 import com.myanpass.dto.GraphResponseDto;
 import com.myanpass.dto.MemberNodeDto;
 import com.myanpass.dto.ParsedIntentDto;
+import com.myanpass.dto.QueryFilterDto;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +37,25 @@ public class MockRuleBasedAiClient implements AiClientPort {
     );
     private static final Pattern UID_PATTERN = Pattern.compile("\\b(EID-MM-\\d{4}-\\d{4,8})\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SERIAL_PATTERN = Pattern.compile("\\b(HH-\\d{2,6})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MM_SERIAL_PATTERN = Pattern.compile("အိမ်ထောင်စုအမှတ်\\s*([0-9၀-၉]{2,6})");
+    private static final Pattern QUOTED_PROFESSION_PATTERN = Pattern.compile(
+            "(?:profession|occupation|job)\\s*(?:is|=|:)?\\s*['\"]([^'\"]+)['\"]",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern LIVING_IN_PATTERN = Pattern.compile(
+            "\\b(?:living\\s+in|lives\\s+in|residing\\s+in|current\\s+city(?:\\s+is|\\s*[:=])?)\\s+([A-Za-z][A-Za-z\\s]{1,30}?)(?=\\s+(?:for|in|with|from|and|of)\\b|[.,?!]|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern ORIGIN_CITY_PATTERN = Pattern.compile(
+            "\\b(?:origin\\s+city(?:\\s+is|\\s*[:=])?|hometown(?:\\s+is|\\s*[:=])?|originally\\s+from|from)\\s+([A-Za-z][A-Za-z\\s]{1,30}?)(?=\\s+(?:for|in|with|and|of)\\b|[.,?!]|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final List<String> KNOWN_PROFESSIONS = List.of(
+            "electrical engineer", "civil engineer", "software engineer",
+            "school teacher", "teacher", "engineer", "nurse", "doctor",
+            "housewife", "student", "merchant", "driver", "farmer",
+            "clerk", "lawyer", "pharmacist"
+    );
     private static final Pattern DEGREE_1_PATTERN = Pattern.compile("\\b(1\\s*-?\\s*degree|degree\\s*1|one\\s+degree|direct)\\b|1\\s*°", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEGREE_2_PATTERN = Pattern.compile("\\b(2\\s*-?\\s*degree|degree\\s*2|two\\s+degree)\\b|2\\s*°", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEGREE_3_PATTERN = Pattern.compile("\\b(3\\s*-?\\s*degree|degree\\s*3|three\\s+degree|extended|full\\s+tree)\\b|3\\s*°", Pattern.CASE_INSENSITIVE);
@@ -58,10 +78,25 @@ public class MockRuleBasedAiClient implements AiClientPort {
         String serial = extractGroup(SERIAL_PATTERN, safePrompt);
         if (serial != null) {
             serial = serial.toUpperCase(Locale.ROOT);
+        } else {
+            String mmSerial = extractGroup(MM_SERIAL_PATTERN, safePrompt);
+            if (mmSerial != null) {
+                serial = "HH-" + normalizeMyanmarDigits(mmSerial);
+            }
         }
 
         int degree = detectDegree(safePrompt);
+        QueryFilterDto filters = extractFilters(safePrompt);
         ViewMode viewMode = detectViewMode(safePrompt);
+        if (viewMode == ViewMode.STANDARD && filters != null) {
+            if (isNonBlank(filters.profession())) {
+                viewMode = ViewMode.PROFESSION;
+            } else if (isNonBlank(filters.originCity())) {
+                viewMode = ViewMode.ORIGIN_CITY;
+            } else if (isNonBlank(filters.currentCity())) {
+                viewMode = ViewMode.CITY;
+            }
+        }
 
         List<String> notes = new ArrayList<>();
         if (nrc != null) {
@@ -75,6 +110,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
         }
         notes.add(degree + "-degree traversal");
         notes.add("view mode " + viewMode.name());
+        if (filters != null && filters.hasAnyFilter()) {
+            notes.add("filter [" + filters.describe() + "]");
+        }
 
         boolean hasTarget = nrc != null || uid != null || serial != null;
         double confidence = hasTarget ? 0.90 : 0.35;
@@ -88,7 +126,8 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 viewMode,
                 explanation,
                 confidence,
-                AiStatus.LOCAL_RULE_ENGINE
+                AiStatus.LOCAL_RULE_ENGINE,
+                filters
         );
     }
 
@@ -477,6 +516,82 @@ public class MockRuleBasedAiClient implements AiClientPort {
     private String extractGroup(Pattern pattern, String text) {
         Matcher matcher = pattern.matcher(text);
         return matcher.find() ? matcher.group(1) : null;
+    }
+
+    private QueryFilterDto extractFilters(String prompt) {
+        String lower = prompt.toLowerCase(Locale.ROOT);
+        String profession = null;
+        String currentCity = null;
+        String originCity = null;
+        String sex = null;
+        String recordStatus = null;
+
+        String quotedProf = extractGroup(QUOTED_PROFESSION_PATTERN, prompt);
+        if (quotedProf != null && !quotedProf.isBlank()) {
+            profession = quotedProf.trim().toLowerCase(Locale.ROOT);
+        } else {
+            for (String known : KNOWN_PROFESSIONS) {
+                if (Pattern.compile("\\b" + Pattern.quote(known) + "s?\\b", Pattern.CASE_INSENSITIVE)
+                        .matcher(lower).find()) {
+                    profession = known;
+                    break;
+                }
+            }
+            if (profession == null) {
+                if (prompt.contains("ဆရာမ") || prompt.contains("ဆရာ")) {
+                    profession = "teacher";
+                } else if (prompt.contains("အင်ဂျင်နီယာ")) {
+                    profession = "engineer";
+                } else if (prompt.contains("သူနာပြု")) {
+                    profession = "nurse";
+                } else if (prompt.contains("ဆရာဝန်")) {
+                    profession = "doctor";
+                } else if (prompt.contains("ကျောင်းသား") || prompt.contains("ကျောင်းသူ")) {
+                    profession = "student";
+                }
+            }
+        }
+
+        String living = extractGroup(LIVING_IN_PATTERN, prompt);
+        if (living != null && !living.isBlank()) {
+            currentCity = living.trim();
+        }
+        String origin = extractGroup(ORIGIN_CITY_PATTERN, prompt);
+        if (origin != null && !origin.isBlank() && !origin.trim().toLowerCase(Locale.ROOT).startsWith("hh")) {
+            originCity = origin.trim();
+        }
+
+        if (Pattern.compile("\\b(female|women|woman|daughters?|sisters?|wives|wife)\\b", Pattern.CASE_INSENSITIVE)
+                .matcher(lower).find()) {
+            sex = "F";
+        } else if (Pattern.compile("\\b(male|men|man|sons?|brothers?|husbands?|husband)\\b", Pattern.CASE_INSENSITIVE)
+                .matcher(lower).find()) {
+            sex = "M";
+        }
+
+        if (lower.contains("deceased") || lower.contains("passed away") || prompt.contains("ကွယ်လွန်")) {
+            recordStatus = "DECEASED";
+        } else if (lower.contains("moved out") || lower.contains("moved_out")) {
+            recordStatus = "MOVED_OUT";
+        } else if (Pattern.compile("\\balive\\b", Pattern.CASE_INSENSITIVE).matcher(lower).find()) {
+            recordStatus = "ACTIVE";
+        }
+
+        QueryFilterDto dto = new QueryFilterDto(profession, currentCity, originCity, sex, recordStatus);
+        return dto.hasAnyFilter() ? dto : null;
+    }
+
+    private String normalizeMyanmarDigits(String input) {
+        StringBuilder sb = new StringBuilder(input.length());
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c >= '၀' && c <= '၉') {
+                sb.append((char) ('0' + (c - '၀')));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private String extractHonorific(String name) {
