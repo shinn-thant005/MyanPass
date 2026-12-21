@@ -1,5 +1,46 @@
-
-backend/target/
-**/__pycache__/
 *.pyc
+
+# Local environment files (keep template tracked)
+.env
+.env.*
+!.env.example
+
+# Backend (Java / Maven)
+backend/target/
+*.jar
+*.war
+
+# AI Service (Python)
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Frontend (Flutter)
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+
+# Local AI model weights
+*.safetensors
+*.gguf
+output_weights/
+
+# Temporary snapshots, logs, and scratch notes
 repo_snapshot*.txt
+log*.txt
+error*.txt
+what i did*.txt
+result*.txt
+*.log
+tmp/
+scratch/
+
+# IDE & OS clutter
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
