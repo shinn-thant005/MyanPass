@@ -53,6 +53,19 @@ class MyanPassApiClient {
     }
   }
 
+  Future<DashboardStats> getDashboardStats() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/api/v1/dashboard/stats');
+      final data = response.data;
+      if (data == null) {
+        throw ApiClientException('စာရင်းချုပ် အချက်အလက် တုံ့ပြန်ချက် မရရှိပါ။');
+      }
+      return DashboardStats.fromJson(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
   Future<List<HouseholdSummary>> listHouseholds() async {
     try {
       final response = await _dio.get<List<dynamic>>('/api/v1/households');

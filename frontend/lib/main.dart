@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import 'screens/app_shell_screen.dart';
 import 'services/myanpass_api_client.dart';
-import 'services/scan_service.dart';
 import 'state/workstation_controller.dart';
 import 'theme/myanpass_theme.dart';
 
@@ -99,9 +98,6 @@ class MyanPassApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(
           create: (_) => WorkstationController(MyanPassApiClient())..initialize(),
-        ),
-        Provider<ScanService>(
-          create: (_) => HttpScanService(),
         ),
       ],
       child: Consumer<WorkstationController>(

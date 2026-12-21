@@ -3,7 +3,6 @@ package com.myanpass.config;
 import com.myanpass.ai.AiClientPort;
 import com.myanpass.ai.FastApiHttpAiClient;
 import com.myanpass.ai.MockRuleBasedAiClient;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -29,15 +28,6 @@ public class AiClientConfig {
         return new FastApiHttpAiClient(
                 buildRestClient(aiProperties, Duration.ofMillis(aiProperties.timeoutMs())),
                 mockClient
-        );
-    }
-
-    @Bean
-    @Qualifier("documentExtractRestClient")
-    public RestClient documentExtractRestClient(AiProperties aiProperties) {
-        return buildRestClient(
-                aiProperties,
-                Duration.ofMillis(aiProperties.effectiveExtractTimeoutMs())
         );
     }
 

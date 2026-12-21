@@ -3,24 +3,21 @@ from __future__ import annotations
 from typing import List
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException
 
 from app.config import settings
 from app.crosscheck import run_cross_check
 from app.parser import parse_query
 from app.schemas import (
     CrossCheckResponse,
-    DocumentExtractionResponse,
-    DocumentType,
     QueryParseResponse,
     QueryRequest,
 )
-from app.vision import extract_document_with_ollama
 
 app = FastAPI(
     title="MyanPass Local AI Service",
     version="0.1.0",
-    description="Stateless FastAPI wrapper over Ollama (qwen3:8b text + qwen2.5vl:7b vision).",
+    description="Stateless FastAPI wrapper over Ollama (qwen3:8b text).",
 )
 
 
@@ -53,8 +50,7 @@ async def health() -> dict:
         error_detail = str(exc)
 
     text_ready = _model_present(settings.ollama_text_model, available_models)
-    vision_ready = _model_present(settings.ollama_vision_model, available_models)
-    overall = "ok" if (ollama_reachable and text_ready and vision_ready) else "degraded"
+    overall = "ok" if (ollama_reachable and text_ready) else "degraded"
 
     return {
         "status": overall,
@@ -62,8 +58,6 @@ async def health() -> dict:
         "ollama_base_url": settings.ollama_base_url,
         "text_model": settings.ollama_text_model,
         "text_model_ready": text_ready,
-        "vision_model": settings.ollama_vision_model,
-        "vision_model_ready": vision_ready,
         "available_models": available_models,
         "fallback_mode": settings.ai_fallback_mode,
         "error": error_detail,
@@ -80,15 +74,3 @@ async def ai_query(request: QueryRequest) -> QueryParseResponse:
 @app.post("/ai/v1/cross-check", response_model=CrossCheckResponse)
 async def ai_cross_check(subgraph: dict) -> CrossCheckResponse:
     return await run_cross_check(subgraph)
-
-
-@app.post("/api/ai/extract-document", response_model=DocumentExtractionResponse)
-async def extract_document(
-    file: UploadFile = File(...),
-    docType: DocumentType = Form("AUTO"),
-) -> DocumentExtractionResponse:
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded image file is empty")
-    file_name = file.filename or "document.jpg"
-    return await extract_document_with_ollama(raw_bytes, file_name, docType)

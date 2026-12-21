@@ -6,10 +6,9 @@ import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
 import '../widgets/views/ai_chat_view.dart';
 import '../widgets/views/cross_check_view.dart';
+import '../widgets/views/dashboard_view.dart';
 import '../widgets/views/history_view.dart';
 import '../widgets/views/linkage_graph_view.dart';
-import '../widgets/views/records_view.dart';
-import '../widgets/views/scan_add_view.dart';
 
 /// Persistent two-column MyanPass workspace shell:
 /// - Gmail-style collapsible left sidebar rail on desktop/web (`>= 900px`), `Drawer` on narrow viewports.
@@ -101,9 +100,8 @@ class AppShellScreen extends StatelessWidget {
                         child: IndexedStack(
                           index: controller.activeSection.index,
                           children: const [
+                            DashboardView(),
                             AiChatView(),
-                            RecordsView(),
-                            ScanAddView(),
                             LinkageGraphView(),
                             CrossCheckView(),
                             HistoryView(),
@@ -135,9 +133,8 @@ class _Sidebar extends StatelessWidget {
 
   static IconData _iconFor(AppSection section) {
     return switch (section) {
+      AppSection.dashboard => Icons.dashboard_outlined,
       AppSection.aiChat => Icons.chat_bubble_outline_rounded,
-      AppSection.records => Icons.folder_outlined,
-      AppSection.scanAdd => Icons.add_box_outlined,
       AppSection.linkageGraph => Icons.account_tree_outlined,
       AppSection.crossCheck => Icons.fact_check_outlined,
       AppSection.history => Icons.history_rounded,

@@ -4,8 +4,6 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-DocumentType = Literal["AUTO", "FORM_66_6", "NRC"]
-
 
 class QueryRequest(BaseModel):
     query: str = Field(..., min_length=1)
@@ -59,46 +57,3 @@ class CrossCheckResponse(BaseModel):
     summary: str = ""
     findings: List[CrossCheckFinding] = Field(default_factory=list)
     aiStatus: str = "FASTAPI_AI_CONNECTED"
-
-
-class ExtractedHousehold(BaseModel):
-    serialNumber: Optional[str] = None
-    thaKaSaBlock: Optional[str] = None
-    laWaSheetNo: Optional[str] = None
-    dateOfEntry: Optional[str] = None
-    houseNo: Optional[str] = None
-    street: Optional[str] = None
-    ward: Optional[str] = None
-    town: Optional[str] = None
-    township: Optional[str] = None
-    stateDivision: Optional[str] = None
-    policeStation: Optional[str] = None
-
-
-class ExtractedMember(BaseModel):
-    fullNameEn: Optional[str] = None
-    fullNameMm: Optional[str] = None
-    sex: Optional[str] = None
-    dateOfBirth: Optional[str] = None
-    nrcNumber: Optional[str] = None
-    occupation: Optional[str] = None
-    currentCity: Optional[str] = None
-    originCity: Optional[str] = None
-    relationshipToHead: Optional[str] = None
-    race: Optional[str] = None
-    religion: Optional[str] = None
-    nationality: Optional[str] = None
-    fatherNameRaw: Optional[str] = None
-    motherNameRaw: Optional[str] = None
-    uidNumber: Optional[str] = None
-    remark: Optional[str] = None
-
-
-class DocumentExtractionResponse(BaseModel):
-    docType: DocumentType = "FORM_66_6"
-    household: ExtractedHousehold = Field(default_factory=ExtractedHousehold)
-    members: List[ExtractedMember] = Field(default_factory=list)
-    rawSummary: str = ""
-    warnings: List[str] = Field(default_factory=list)
-    aiStatus: str = "FASTAPI_AI_CONNECTED"
-    confidence: float = 0.0

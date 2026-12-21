@@ -965,3 +965,46 @@ class VerificationHistoryDetail extends VerificationHistorySummary {
     );
   }
 }
+
+class RegionHouseholdCount {
+  const RegionHouseholdCount({
+    required this.regionNameMm,
+    required this.regionNameEn,
+    required this.householdCount,
+  });
+
+  final String regionNameMm;
+  final String regionNameEn;
+  final int householdCount;
+
+  factory RegionHouseholdCount.fromJson(Map<String, dynamic> json) {
+    return RegionHouseholdCount(
+      regionNameMm: (json['regionNameMm'] as String?) ?? '',
+      regionNameEn: (json['regionNameEn'] as String?) ?? '',
+      householdCount: (json['householdCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class DashboardStats {
+  const DashboardStats({
+    required this.totalHouseholds,
+    required this.totalCitizens,
+    required this.householdsByRegion,
+  });
+
+  final int totalHouseholds;
+  final int totalCitizens;
+  final List<RegionHouseholdCount> householdsByRegion;
+
+  factory DashboardStats.fromJson(Map<String, dynamic> json) {
+    return DashboardStats(
+      totalHouseholds: (json['totalHouseholds'] as num?)?.toInt() ?? 0,
+      totalCitizens: (json['totalCitizens'] as num?)?.toInt() ?? 0,
+      householdsByRegion: (json['householdsByRegion'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(RegionHouseholdCount.fromJson)
+          .toList(),
+    );
+  }
+}

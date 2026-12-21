@@ -13,7 +13,6 @@ public record AiProperties(
         @NotBlank String baseUrl,
         String fastapiBaseUrl,
         @Min(500) int timeoutMs,
-        @Min(1000) Integer extractTimeoutMs,
         String internalServiceKey
 ) {
     public boolean isHttpMode() {
@@ -24,11 +23,5 @@ public record AiProperties(
         return (fastapiBaseUrl != null && !fastapiBaseUrl.isBlank())
                 ? fastapiBaseUrl.trim()
                 : baseUrl.trim();
-    }
-
-    public int effectiveExtractTimeoutMs() {
-        return (extractTimeoutMs == null || extractTimeoutMs < 1000)
-                ? 120_000
-                : extractTimeoutMs;
     }
 }

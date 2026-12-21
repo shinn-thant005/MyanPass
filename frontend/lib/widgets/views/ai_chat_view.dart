@@ -79,7 +79,7 @@ class _AiChatViewState extends State<AiChatView> {
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: Container(
                   height: 54,
-                  padding: const EdgeInsets.only(left: 10, right: 8),
+                  padding: const EdgeInsets.only(left: 18, right: 8),
                   decoration: BoxDecoration(
                     color: palette.composerBg,
                     borderRadius: BorderRadius.circular(999),
@@ -94,13 +94,6 @@ class _AiChatViewState extends State<AiChatView> {
                   ),
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: 'ပုံစံ ၆၆/၆ ပုံရိပ် ပူးတွဲမည် (စကင်ဖတ်ပြီး ထည့်မည်)',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.attach_file_rounded, size: 19, color: palette.textMuted),
-                        onPressed: () => controller.setActiveSection(AppSection.scanAdd),
-                      ),
-                      const SizedBox(width: 4),
                       Expanded(
                         child: TextField(
                           controller: _composerController,

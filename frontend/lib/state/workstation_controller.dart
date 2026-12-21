@@ -48,9 +48,13 @@ class WorkstationController extends ChangeNotifier {
   ViewMode viewMode = ViewMode.standard;
   CanvasDisplayMode displayMode = CanvasDisplayMode.genogram;
   ThemeMode themeMode = ThemeMode.light;
-  AppSection activeSection = AppSection.aiChat;
+  AppSection activeSection = AppSection.dashboard;
   bool isNavCollapsed = false;
   final List<ChatEntry> chatEntries = [];
+
+  DashboardStats? dashboardStats;
+  bool isLoadingDashboard = false;
+  String? dashboardError;
 
   bool isDrawerOpen = false;
   int activeDrawerTab = 0;
@@ -77,6 +81,22 @@ class WorkstationController extends ChangeNotifier {
 
   void consumeRequestedHistoryDetailId() {
     requestedHistoryDetailId = null;
+  }
+
+  Future<void> fetchDashboardStats({bool force = false}) async {
+    if (isLoadingDashboard) return;
+    if (!force && dashboardStats != null) return;
+    isLoadingDashboard = true;
+    dashboardError = null;
+    notifyListeners();
+    try {
+      dashboardStats = await _api.getDashboardStats();
+    } catch (e) {
+      dashboardError = e.toString();
+    } finally {
+      isLoadingDashboard = false;
+      notifyListeners();
+    }
   }
 
   Future<PageResponse<HouseholdSummary>> searchHouseholdsPage({

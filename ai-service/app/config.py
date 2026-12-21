@@ -9,7 +9,6 @@ class Settings:
             "OLLAMA_BASE_URL", "http://host.docker.internal:11434"
         ).rstrip("/")
         self.ollama_text_model: str = os.getenv("OLLAMA_TEXT_MODEL", "qwen3:8b")
-        self.ollama_vision_model: str = os.getenv("OLLAMA_VISION_MODEL", "qwen2.5vl:7b")
         self.ollama_timeout_seconds: float = float(
             os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")
         )

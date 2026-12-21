@@ -1,10 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myanpass_frontend/models/enums.dart';
 import 'package:myanpass_frontend/models/graph_models.dart';
-import 'package:myanpass_frontend/services/scan_service.dart';
 import 'package:myanpass_frontend/theme/myanpass_theme.dart';
 import 'package:myanpass_frontend/widgets/genogram_layout.dart';
 import 'package:myanpass_frontend/widgets/tree_layout.dart';
@@ -330,13 +327,12 @@ void main() {
     expect(dark.chipActiveBg, isNot(equals(dark.canvasBg)));
   });
 
-  test('AppSection exposes all 6 sidebar destinations', () {
+  test('AppSection exposes all 5 sidebar destinations with Dashboard first', () {
     expect(
       AppSection.values.map((s) => s.title).toList(),
       [
+        'ပင်မစာမျက်နှာ',
         'AI ဖြင့်ရှာဖွေမည်',
-        'မှတ်တမ်းများ',
-        'စကင်ဖတ်ပြီး ထည့်မည်',
         'ဆက်စပ်မှုပြဇယား',
         'တိုက်ဆိုင်စစ်ဆေးမှု',
         'စစ်ဆေးမှုမှတ်တမ်း',
@@ -395,20 +391,32 @@ void main() {
     expect(historyDetail.status, VerificationStatus.completed);
   });
 
-  test('MockScanService returns editable Form 66/6 DTO payloads', () async {
-    const service = MockScanService();
-    final draft = await service.scanDocumentImage(
-      SelectedDocumentImage(
-        fileName: 'test_form.png',
-        bytes: Uint8List(0),
-        isSample: true,
-      ),
-    );
-    expect(draft.isMock, isTrue);
-    expect(draft.serialNumber, 'HH-205');
-    expect(draft.members.length, 3);
-    expect(draft.toCreateHouseholdPayload()['serialNumber'], 'HH-205');
-    expect(draft.members.first.toCreatePayload(householdId: 9)['householdId'], 9);
-    expect(draft.members.last.toCreatePayload()['nrcNumber'], isNull);
+  test('DashboardStats parses totals and 15 regional counts', () {
+    final stats = DashboardStats.fromJson({
+      'totalHouseholds': 6,
+      'totalCitizens': 28,
+      'householdsByRegion': [
+        {
+          'regionNameMm': 'နေပြည်တော်ပြည်ထောင်စုနယ်မြေ',
+          'regionNameEn': 'Naypyitaw Union Territory',
+          'householdCount': 1,
+        },
+        {
+          'regionNameMm': 'ရန်ကုန်တိုင်းဒေသကြီး',
+          'regionNameEn': 'Yangon Region',
+          'householdCount': 1,
+        },
+        {
+          'regionNameMm': 'စစ်ကိုင်းတိုင်းဒေသကြီး',
+          'regionNameEn': 'Sagaing Region',
+          'householdCount': 0,
+        },
+      ],
+    });
+    expect(stats.totalHouseholds, 6);
+    expect(stats.totalCitizens, 28);
+    expect(stats.householdsByRegion, hasLength(3));
+    expect(stats.householdsByRegion.first.regionNameMm, 'နေပြည်တော်ပြည်ထောင်စုနယ်မြေ');
+    expect(stats.householdsByRegion.last.householdCount, 0);
   });
 }

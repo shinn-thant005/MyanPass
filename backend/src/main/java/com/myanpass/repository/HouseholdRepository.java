@@ -15,6 +15,9 @@ public interface HouseholdRepository extends JpaRepository<Household, Long>, Jpa
     @Query("SELECT h FROM Household h WHERE LOWER(h.serialNumber) = LOWER(:serialNumber)")
     Optional<Household> findBySerialNumberIgnoreCase(@Param("serialNumber") String serialNumber);
 
+    @Query("SELECT h.stateDivision, COUNT(h.id) FROM Household h GROUP BY h.stateDivision")
+    List<Object[]> countHouseholdsByRegion();
+
     boolean existsBySerialNumberIgnoreCase(String serialNumber);
 
     boolean existsBySerialNumberIgnoreCaseAndIdNot(String serialNumber, Long id);
