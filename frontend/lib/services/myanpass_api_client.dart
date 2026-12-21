@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../models/enums.dart';
@@ -123,6 +125,8 @@ class MyanPassApiClient {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/query/nl',
         data: {'prompt': prompt.trim()},
+        // Allow extra time for local LLM (e.g., qwen3:8b) cold starts and cross-checks.
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
       );
       final data = response.data;
       if (data == null) throw ApiClientException('AI မေးမြန်းမှု တုံ့ပြန်ချက် မရရှိပါ။');
@@ -514,34 +518,82 @@ class MyanPassApiClient {
   }
 
   ApiClientException _translateError(DioException error) {
-    final responseData = error.response?.data;
-    if (responseData is Map<String, dynamic>) {
-      final msg = responseData['message'] as String?;
-      final code = responseData['errorCode'] as String?;
-      if (msg != null && msg.isNotEmpty) {
+    if (error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      return ApiClientException(
+        'AI သို့မဟုတ် နောက်ခံဆာဗာထံမှ တုံ့ပြန်မှု စောင့်ဆိုင်းချိန် ကျော်လွန်သွားပါသည်။ '
+        'Ollama မော်ဒယ် (qwen3:8b) ပထမဆုံးအကြိမ် စတင်နေချိန်တွင် ကြာမြင့်နိုင်ပါသဖြင့် ခဏစောင့်ပြီး ပြန်လည်စမ်းသပ်ပါ။',
+        errorCode: 'TIMEOUT',
+        statusCode: error.response?.statusCode,
+      );
+    }
+
+    final response = error.response;
+    if (response != null) {
+      final statusCode = response.statusCode;
+      final responseData = response.data;
+      Map<String, dynamic>? parsedMap;
+      if (responseData is Map<String, dynamic>) {
+        parsedMap = responseData;
+      } else if (responseData is Map) {
+        parsedMap = responseData.map((k, v) => MapEntry(k.toString(), v));
+      } else if (responseData is String && responseData.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(responseData);
+          if (decoded is Map) {
+            parsedMap = decoded.map((k, v) => MapEntry(k.toString(), v));
+          }
+        } catch (_) {
+          // Non-JSON response body; fall back to HTTP status message below.
+        }
+      }
+
+      final rawMsg = parsedMap?['message']?.toString().trim();
+      final code = parsedMap?['errorCode']?.toString().trim();
+
+      if (code == 'INVALID_QUERY') {
+        const hint =
+            'အကြံပြုချက် - အိမ်ထောင်စုအမှတ်စဉ် (ဥပမာ- တမန-၀၁၄၈၂၅) သို့မဟုတ် '
+            'မှတ်ပုံတင်အမှတ် (ဥပမာ- 12/TaMaNa(N)142856) ထည့်သွင်း၍ မေးမြန်းပါ။';
+        final message = (rawMsg != null && rawMsg.isNotEmpty)
+            ? '$rawMsg\n$hint'
+            : 'မေးမြန်းချက်တွင် ရှာဖွေရန် အချက်အလက် မပြည့်စုံပါ။\n$hint';
         return ApiClientException(
-          msg,
+          message,
           errorCode: code,
-          statusCode: error.response?.statusCode,
+          statusCode: statusCode,
         );
       }
+
+      if (rawMsg != null && rawMsg.isNotEmpty) {
+        return ApiClientException(
+          rawMsg,
+          errorCode: code,
+          statusCode: statusCode,
+        );
+      }
+
+      return ApiClientException(
+        statusCode != null
+            ? 'ဆာဗာတုံ့ပြန်မှု အမှားအယွင်း ဖြစ်ပေါ်နေပါသည် (HTTP $statusCode)။'
+            : 'ဆာဗာတုံ့ပြန်မှု အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။',
+        errorCode: code,
+        statusCode: statusCode,
+      );
     }
+
     if (error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout) {
+        error.type == DioExceptionType.connectionTimeout ||
+        (error.type != DioExceptionType.cancel &&
+            error.type != DioExceptionType.badCertificate)) {
       return ApiClientException(
         'နောက်ခံ API (${_dio.options.baseUrl}) သို့ ချိတ်ဆက်၍ မရပါ။ PostgreSQL နှင့် Backend ဆာဗာကို ဦးစွာ စတင်ပါ။',
         errorCode: 'BACKEND_UNREACHABLE',
       );
     }
-    if (error.type == DioExceptionType.receiveTimeout) {
-      return ApiClientException(
-        'စိစစ်ရေး API ထံမှ တုံ့ပြန်မှု စောင့်ဆိုင်းချိန် ကျော်လွန်သွားပါသည်။',
-        errorCode: 'TIMEOUT',
-      );
-    }
+
     return ApiClientException(
       error.message ?? 'မမျှော်လင့်ထားသော ကွန်ရက်အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။',
-      statusCode: error.response?.statusCode,
     );
   }
 }

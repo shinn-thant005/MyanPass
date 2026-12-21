@@ -196,4 +196,12 @@ class ApiControllersTest {
                 .andExpect(jsonPath("$.crossCheck.riskScore").value(48))
                 .andExpect(jsonPath("$.crossCheck.severity").value("MEDIUM"));
     }
+
+    @Test
+    void missingStaticResource_returns404Envelope() throws Exception {
+        mockMvc.perform(get("/favicon.ico"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.status").value(404));
+    }
 }

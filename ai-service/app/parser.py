@@ -91,7 +91,9 @@ Return ONLY valid JSON with these exact keys:
   } | null
 }
 Rules:
-- If user mentions HH-101 or အိမ်ထောင်စုအမှတ် ၁၀၁, set target_type="household" and target_value="101".
+- Preserve full Burmese Form 66/6 household serial numbers including township prefix and dash: if user mentions e.g. တမန-၀၁၄၈၂၅, မအမ-၀၁၂၃၀၄, ပမန-၀၀၈၇၁၁, တကက-၀၀၃၂၉၀, ပခန-၀၀၆၁၄၅, or မလမ-၀၀၉၈၂၃, set target_type="household" and keep the FULL serial in target_value (e.g. target_value="တမန-၀၁၄၈၂၅"). Do NOT strip the Burmese township prefix.
+- For slash-format household serials like 12/TMN-004512, set target_type="household" and keep the FULL string in target_value (e.g. target_value="12/TMN-004512").
+- For legacy HH-101 or အိမ်ထောင်စုအမှတ် ၁၀၁ (digits only with no township prefix), set target_type="household" and target_value="101".
 - When user filters for a specific occupation (e.g. "teacher", "ဆရာမ", "engineer"), set filters.profession to the English lowercase keyword (e.g. "teacher") and include "profession" in display_fields.
 - When user filters for a city (e.g. "living in Mandalay"), set filters.current_city="Mandalay" and include "city" in display_fields.
 - When user filters for origin city (e.g. "from Taunggyi"), set filters.origin_city="Taunggyi" and include "origin_city" in display_fields.
@@ -281,6 +283,15 @@ async def parse_query(user_input: str) -> QueryParseResponse:
             content = data.get("message", {}).get("content", "")
             parsed = json.loads(_strip_json_fences(content))
             validated = QueryParseResponse.model_validate(parsed)
+            # Guardrail: if the LLM stripped a Burmese Form 66/6 prefix (returning
+            # digits-only or blank target_value), restore the full serial from input.
+            mm_match = _MM_FORM66_HH_REGEX.search(user_input)
+            if mm_match and validated.target_type in (None, "household"):
+                tv = (validated.target_value or "").strip()
+                if not tv or re.fullmatch(r"[0-9၀-၉]+", tv):
+                    validated.target_type = "household"
+                    validated.target_value = re.sub(r"\s*-\s*", "-", mm_match.group(1))
+                    validated.clarification_reason = None
             # Clean empty filters object to None for consistent downstream handling.
             if validated.filters is not None and not validated.filters.has_any():
                 validated.filters = None
