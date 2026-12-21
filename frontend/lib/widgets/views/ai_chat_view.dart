@@ -4,10 +4,8 @@ import 'package:provider/provider.dart';
 import '../../models/enums.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
-import '../ai_status_badge.dart';
 
-/// Clean AI Chat view wired directly to the existing `runNaturalLanguageQuery` flow
-/// (no changes to FastAPI / Spring Boot integration).
+/// Clean AI Search view ("AI ဖြင့်ရှာဖွေမည်") wired directly to `runNaturalLanguageQuery`.
 class AiChatView extends StatefulWidget {
   const AiChatView({super.key});
 
@@ -255,32 +253,23 @@ class _AiChatViewState extends State<AiChatView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (entry.aiStatus != null) ...[
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          AiStatusBadge(status: entry.aiStatus!, compact: true),
-                          if (entry.viewMode != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: palette.viewPillBg,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: palette.viewPillBorder),
-                              ),
-                              child: Text(
-                                entry.viewMode!.label,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.viewPillFg,
-                                ),
-                              ),
-                            ),
-                        ],
+                    if (!entry.isError && entry.viewMode != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: palette.viewPillBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: palette.viewPillBorder),
+                        ),
+                        child: Text(
+                          entry.viewMode!.label,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            height: 1.3,
+                            fontWeight: FontWeight.w700,
+                            color: palette.viewPillFg,
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -300,7 +289,7 @@ class _AiChatViewState extends State<AiChatView> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'နိုင်ငံသား ${entry.nodeCount} ဦး · ချိတ်ဆက်မှု ${entry.edgeCount ?? 0} ခု',
+                            'လူဦးရေ ${entry.nodeCount} ဦး · ဆက်စပ်မှုများ ${entry.edgeCount ?? 0} ခု',
                             style: TextStyle(fontSize: 11.5, color: palette.textMuted, height: 1.3),
                           ),
                           FilledButton.tonalIcon(

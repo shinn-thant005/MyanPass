@@ -327,7 +327,7 @@ class MyanPassApiClient {
         '/api/v1/citizens/$memberId/history',
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('မှတ်တမ်းဟောင်း တုံ့ပြန်ချက် မရရှိပါ။');
+      if (data == null) throw ApiClientException('ယခင်မှတ်တမ်းများ တုံ့ပြန်ချက် မရရှိပါ။');
       return CitizenHistory.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
@@ -521,8 +521,7 @@ class MyanPassApiClient {
     if (error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.sendTimeout) {
       return ApiClientException(
-        'AI သို့မဟုတ် နောက်ခံဆာဗာထံမှ တုံ့ပြန်မှု စောင့်ဆိုင်းချိန် ကျော်လွန်သွားပါသည်။ '
-        'Ollama မော်ဒယ် (qwen3:8b) ပထမဆုံးအကြိမ် စတင်နေချိန်တွင် ကြာမြင့်နိုင်ပါသဖြင့် ခဏစောင့်ပြီး ပြန်လည်စမ်းသပ်ပါ။',
+        'စနစ်တုံ့ပြန်ချိန် အနည်းငယ် ကြာမြင့်နေပါသည် — ခဏစောင့်ပြီး ထပ်မံကြိုးစားပေးပါ။',
         errorCode: 'TIMEOUT',
         statusCode: error.response?.statusCode,
       );
@@ -552,14 +551,8 @@ class MyanPassApiClient {
       final code = parsedMap?['errorCode']?.toString().trim();
 
       if (code == 'INVALID_QUERY') {
-        const hint =
-            'အကြံပြုချက် - အိမ်ထောင်စုအမှတ်စဉ် (ဥပမာ- တမန-၀၁၄၈၂၅) သို့မဟုတ် '
-            'မှတ်ပုံတင်အမှတ် (ဥပမာ- 12/TaMaNa(N)142856) ထည့်သွင်း၍ မေးမြန်းပါ။';
-        final message = (rawMsg != null && rawMsg.isNotEmpty)
-            ? '$rawMsg\n$hint'
-            : 'မေးမြန်းချက်တွင် ရှာဖွေရန် အချက်အလက် မပြည့်စုံပါ။\n$hint';
         return ApiClientException(
-          message,
+          'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ် ထည့်သွင်းရှာဖွေပေးပါ။',
           errorCode: code,
           statusCode: statusCode,
         );
@@ -574,9 +567,7 @@ class MyanPassApiClient {
       }
 
       return ApiClientException(
-        statusCode != null
-            ? 'ဆာဗာတုံ့ပြန်မှု အမှားအယွင်း ဖြစ်ပေါ်နေပါသည် (HTTP $statusCode)။'
-            : 'ဆာဗာတုံ့ပြန်မှု အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။',
+        'လုပ်ဆောင်ချက် မအောင်မြင်ပါ — ထပ်မံကြိုးစားပေးပါ။',
         errorCode: code,
         statusCode: statusCode,
       );
@@ -587,13 +578,13 @@ class MyanPassApiClient {
         (error.type != DioExceptionType.cancel &&
             error.type != DioExceptionType.badCertificate)) {
       return ApiClientException(
-        'နောက်ခံ API (${_dio.options.baseUrl}) သို့ ချိတ်ဆက်၍ မရပါ။ PostgreSQL နှင့် Backend ဆာဗာကို ဦးစွာ စတင်ပါ။',
+        'စနစ်နှင့် ချိတ်ဆက်ရာတွင် အခက်အခဲရှိနေပါသည် — ထပ်မံကြိုးစားပေးပါ။',
         errorCode: 'BACKEND_UNREACHABLE',
       );
     }
 
     return ApiClientException(
-      error.message ?? 'မမျှော်လင့်ထားသော ကွန်ရက်အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။',
+      'စနစ်နှင့် ချိတ်ဆက်ရာတွင် အခက်အခဲရှိနေပါသည် — ထပ်မံကြိုးစားပေးပါ။',
     );
   }
 }

@@ -5,7 +5,6 @@ import '../../models/enums.dart';
 import '../../models/graph_models.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
-import '../ai_status_badge.dart';
 
 /// Dedicated paginated Verification History page displaying immutable past
 /// cross-check snapshots (severity, finding count, timestamp, full detail).
@@ -102,6 +101,15 @@ class _HistoryViewState extends State<HistoryView> {
     if (dt == null) return iso;
     String two(int n) => n.toString().padLeft(2, '0');
     return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  String _degreeLabel(int degree) {
+    return switch (degree) {
+      1 => '၁ ဆင့်',
+      2 => '၂ ဆင့်',
+      3 => '၃ ဆင့်',
+      _ => 'ဆက်စပ်မှုအဆင့် $degree',
+    };
   }
 
   @override
@@ -338,7 +346,8 @@ class _HistoryViewState extends State<HistoryView> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${item.degree}° · ${item.viewMode.label} · ရမှတ် ${item.riskScore}/100 · ${item.status.label}',
+                          '${_degreeLabel(item.degree)} · ${item.viewMode.label} · ရမှတ် ${item.riskScore}/100'
+                          '${item.status == VerificationStatus.failed ? ' · ${item.status.label}' : ''}',
                           style: TextStyle(fontSize: 11.5, color: palette.textMuted),
                         ),
                       ],
@@ -440,18 +449,20 @@ class _HistoryViewState extends State<HistoryView> {
                   ),
                 ),
               ),
-              AiStatusBadge(status: d.aiStatus, compact: true),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'သိမ်းဆည်းချိန် ${_formatTimestamp(d.createdAt)} · မှတ်တမ်း ${d.checkedNodeCount} ခု · ${d.actor ?? 'system'}',
+            'သိမ်းဆည်းချိန် ${_formatTimestamp(d.createdAt)} · စစ်ဆေးပြီးသူ ${d.checkedNodeCount} ဦး',
             style: TextStyle(fontSize: 11.5, color: palette.textMuted),
           ),
-          if (d.summary != null && d.summary!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(d.summary!, style: TextStyle(fontSize: 12.5, color: palette.textPrimary)),
-          ],
+          const SizedBox(height: 8),
+          Text(
+            d.findings.isEmpty
+                ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+                : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${d.findings.length} ခု တွေ့ရှိပါသည်',
+            style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
+          ),
           if (d.householdSerial != null && d.householdSerial!.isNotEmpty) ...[
             const SizedBox(height: 8),
             Align(

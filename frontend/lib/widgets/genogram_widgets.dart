@@ -485,7 +485,7 @@ class _GenogramLegendPillState extends State<GenogramLegendPill> {
                       child: Text('//', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: palette.lineDivorced)),
                     ),
                     _LegendItem(
-                      label: 'မှတ်တမ်းဟောင်း',
+                      label: 'ယခင်မှတ်တမ်းများ',
                       palette: palette,
                       child: Text('┄┄', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: palette.lineHistory)),
                     ),

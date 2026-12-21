@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../models/enums.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
-import '../ai_status_badge.dart';
 import '../entity_forms.dart';
 import '../family_tree_canvas.dart';
 import '../household_search_picker.dart';
@@ -166,7 +165,7 @@ class _LinkageGraphViewState extends State<LinkageGraphView> {
                               Text(
                                 controller.displayMode == CanvasDisplayMode.genogram
                                     ? 'ကတ်ပုံစံသို့ ပြောင်းမည်'
-                                    : 'မျိုးဆက်ပြပုံသို့ ပြောင်းမည်',
+                                    : 'မိသားစုဇယားသို့ ပြောင်းမည်',
                                 style: const TextStyle(fontSize: 13),
                               ),
                             ],
@@ -179,7 +178,7 @@ class _LinkageGraphViewState extends State<LinkageGraphView> {
                               Icon(Icons.history_rounded, size: 16, color: palette.textSecondary),
                               const SizedBox(width: 8),
                               Text(
-                                controller.showHistory ? 'မှတ်တမ်းဟောင်း လိုင်းများ ဝှက်မည်' : 'မှတ်တမ်းဟောင်း လိုင်းများ ပြမည်',
+                                controller.showHistory ? 'ယခင်မှတ်တမ်းမျဉ်းများ ဝှက်မည်' : 'ယခင်မှတ်တမ်းများပြမည်',
                                 style: const TextStyle(fontSize: 13),
                               ),
                             ],
@@ -189,7 +188,7 @@ class _LinkageGraphViewState extends State<LinkageGraphView> {
                         PopupMenuItem<String>(
                           value: 'tidy',
                           enabled: controller.hasNodes,
-                          child: const Text('အစီအစဉ်တကျ ညှိမည် / ပြန်လည်စီမည်', style: TextStyle(fontSize: 13)),
+                          child: const Text('ဇယားအလိုအလျောက်စီမည်', style: TextStyle(fontSize: 13)),
                         ),
                         const PopupMenuItem<String>(
                           value: 'add_person',
@@ -296,8 +295,8 @@ class _LinkageGraphViewState extends State<LinkageGraphView> {
               ),
               child: Row(
                 children: [
-                  AiStatusBadge(status: controller.aiStatus, compact: true),
-                  const SizedBox(width: 10),
+                  Icon(Icons.info_outline_rounded, size: 16, color: palette.aiBannerFg),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       controller.aiBannerText!,
@@ -309,7 +308,7 @@ class _LinkageGraphViewState extends State<LinkageGraphView> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'AI သတင်းစကား ပိတ်မည်',
+                    tooltip: 'အသိပေးချက် ပိတ်မည်',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.close_rounded, size: 16, color: palette.aiBannerFg),
                     onPressed: controller.dismissAiBanner,

@@ -6,7 +6,6 @@ import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import 'ai_status_badge.dart';
 import 'entity_forms.dart';
 
 class InspectorPanel extends StatefulWidget {
@@ -22,7 +21,7 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         context.read<WorkstationController>().setDrawerTab(_tabController.index);
@@ -42,10 +41,11 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
     final palette = MyanPassPalette.of(context);
     final findingBadgeCount = controller.crossCheckReport?.findings.length ?? 0;
 
-    if (_tabController.index != controller.activeDrawerTab) {
+    final targetTab = controller.activeDrawerTab.clamp(0, 1);
+    if (_tabController.index != targetTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _tabController.index != controller.activeDrawerTab) {
-          _tabController.animateTo(controller.activeDrawerTab);
+        if (mounted && _tabController.index != targetTab) {
+          _tabController.animateTo(targetTab);
         }
       });
     }
@@ -139,9 +139,6 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                   ],
                 ),
               ),
-              const Tab(
-                child: Text('AI အခြေအနေ', maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
             ],
           ),
           Divider(height: 1, color: palette.borderSubtle),
@@ -152,7 +149,6 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                 children: const [
                   _Form66DetailsTab(),
                   _CrossCheckTab(),
-                  _AiStatusTab(),
                 ],
               ),
             ),
@@ -468,7 +464,7 @@ class _CrossCheckTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'ဆက်စပ်နေသော ၁–၂ ဆင့် အိမ်ထောင်စုများအတွင်း အမည်ရှေ့ဆက် ကွဲလွဲမှု (U နှင့် Maung)၊ မိဘအမည် မကိုက်ညီမှု၊ မဖြစ်နိုင်သော အသက်ကွာဟချက်နှင့် အိမ်ထောင်စုဖြတ်ကျော် ထပ်နေမှုများကို စစ်ဆေးပါသည်။',
+          'ဆက်စပ်နေသော ဆက်စပ်မှုအဆင့် ၁–၂ အိမ်ထောင်စုများအတွင်း အမည်ရှေ့ဆက် ကွဲလွဲမှု၊ မိဘအမည် မကိုက်ညီမှု၊ မဖြစ်နိုင်သော အသက်ကွာဟချက်နှင့် အိမ်ထောင်စုချင်းဆက်စပ်မှု ထပ်နေမှုများကို စစ်ဆေးပါသည်။',
           style: TextStyle(fontSize: 11.5, color: palette.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
@@ -552,25 +548,17 @@ class _CrossCheckTab extends StatelessWidget {
                     color: palette.severityAccent(report.severity),
                   ),
                 ),
-                if (report.summary != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    report.summary!,
-                    style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
-                  ),
-                ],
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    AiStatusBadge(status: report.aiStatus, compact: true),
-                    Text(
-                      'စစ်ဆေးပြီး မှတ်တမ်း ${report.checkedNodeCount} ခု',
-                      style: TextStyle(fontSize: 11, color: palette.textSecondary, height: 1.3),
-                    ),
-                  ],
+                Text(
+                  report.findings.isEmpty
+                      ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+                      : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်',
+                  style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု',
+                  style: TextStyle(fontSize: 11, color: palette.textSecondary, height: 1.3),
                 ),
               ],
             ),
@@ -718,68 +706,6 @@ class _FindingCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _AiStatusTab extends StatelessWidget {
-  const _AiStatusTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<WorkstationController>();
-    final sys = controller.systemStatus;
-    final parsed = controller.lastParsedIntent;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const _SectionHeader(title: 'လက်ရှိ AI အင်ဂျင်', icon: Icons.memory_rounded),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AiStatusBadge(status: controller.aiStatus),
-        ),
-        const SizedBox(height: 12),
-        _FieldRow(label: 'Backend API လိပ်စာ', value: controller.apiBaseUrl),
-        _FieldRow(label: 'သတ်မှတ်ထားသော မုဒ်', value: sys?.aiModeConfigured.toUpperCase() ?? 'မသိရှိ'),
-        _FieldRow(
-          label: 'FastAPI လိပ်စာ',
-          value: (sys?.fastApiBaseUrl.isNotEmpty ?? false) ? sys!.fastApiBaseUrl : 'http://localhost:8000',
-        ),
-        _FieldRow(label: 'အိမ်ထောင်စု အရေအတွက်', value: '${sys?.householdCount ?? '—'}'),
-        _FieldRow(label: 'နိုင်ငံသား အရေအတွက်', value: '${sys?.memberCount ?? '—'}'),
-
-        if (parsed != null) ...[
-          const SizedBox(height: 18),
-          const _SectionHeader(title: 'နောက်ဆုံး AI ခွဲခြမ်းစိတ်ဖြာမှု', icon: Icons.psychology_outlined),
-          _FieldRow(label: 'ရရှိသော အမှတ်စဉ်', value: parsed.serialNumber),
-          _FieldRow(label: 'ရရှိသော မှတ်ပုံတင်', value: parsed.nrcNumber),
-          _FieldRow(label: 'ရရှိသော UID', value: parsed.uidNumber),
-          _FieldRow(label: 'အဆင့် / မြင်ကွင်းမုဒ်', value: '${parsed.degree}° / ${parsed.viewMode.label}'),
-          _FieldRow(label: 'ယုံကြည်ရမှု', value: '${(parsed.confidence * 100).round()}%'),
-          _FieldRow(label: 'ရှင်းလင်းချက်', value: parsed.explanation),
-        ],
-
-        const SizedBox(height: 18),
-        const _SectionHeader(title: 'စနစ်ချိတ်ဆက်မှု မှတ်စု', icon: Icons.integration_instructions_outlined),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: MyanPassPalette.of(context).surfaceMuted,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: MyanPassPalette.of(context).borderSubtle),
-          ),
-          child: Text(
-            'ဤ Flutter စနစ်သည် Spring Boot (/api/v1/*) နှင့်သာ တိုက်ရိုက်ချိတ်ဆက်ထားပါသည်။\n\n'
-            'Python FastAPI + ဒေသတွင်း LLM စနစ်ကို ချိတ်ဆက်ရန်-\n'
-            '၁။ POST /api/ai/query နှင့် POST /ai/v1/cross-check endpoint များကို ချိတ်ဆက်ပါ။\n'
-            '၂။ APP_AI_MODE=http ဖြင့် Spring Boot ကို စတင်ပါ။\n'
-            '၃။ FastAPI ချိတ်ဆက်မှု ပြတ်တောက်ပါက စည်းမျဉ်းအခြေခံ အရန်စနစ်သို့ အလိုအလျောက် ပြောင်းလဲလုပ်ဆောင်ပါမည်။',
-            style: TextStyle(fontSize: 12, height: 1.5, color: MyanPassPalette.of(context).textSecondary),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -989,7 +915,7 @@ class _HistorySection extends StatelessWidget {
       title: Row(
         children: [
           Text(
-            'မှတ်တမ်းဟောင်း',
+            'ယခင်မှတ်တမ်းများ',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.3,

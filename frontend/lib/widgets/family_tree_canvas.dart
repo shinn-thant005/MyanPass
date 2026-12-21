@@ -818,7 +818,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               top: widget.handlePad - 8,
               left: widget.handlePad - 8,
               child: Tooltip(
-                message: 'ယခင်အိမ်ထောင်စု မှတ်တမ်းရှိပါသည် — စစ်ဆေးရေးအကွက်ရှိ မှတ်တမ်းဟောင်းကို ကြည့်ပါ',
+                message: 'ယခင်အိမ်ထောင်စု မှတ်တမ်းရှိပါသည် — အသေးစိတ်အကွက်ရှိ ယခင်မှတ်တမ်းများကို ကြည့်ပါ',
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
@@ -1469,12 +1469,12 @@ class _EmptyCanvasPrompt extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'နိုင်ငံသားမှတ်ပုံတင် မျိုးဆက်ပြပုံ ဇယား',
+            'မိသားစုနှင့် အိမ်ထောင်စု ဆက်စပ်မှုပြဇယား',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
           ),
           const SizedBox(height: 6),
           Text(
-            'မှတ်ပုံတင်အမှတ်ဖြင့် နိုင်ငံသားတစ်ဦးကို ထည့်သွင်းပါ၊ HH-101 ကို ဖွင့်၍ ချိတ်ဆက်မှုလိုင်းများနှင့် ကွယ်လွန်သူ အမှတ်အသား (X) ကို ကြည့်ရှုပါ သို့မဟုတ် AI ကို မေးမြန်းပါ။',
+            'မှတ်ပုံတင်အမှတ်ဖြင့် နိုင်ငံသားတစ်ဦးကို ရှာဖွေပါ၊ အိမ်ထောင်စုတစ်ခုကို ဖွင့်၍ ဆက်နွှယ်မှုမျဉ်းများကို ကြည့်ရှုပါ သို့မဟုတ် AI ဖြင့်ရှာဖွေမည်မှတစ်ဆင့် မေးမြန်းပါ။',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.5, color: palette.textMuted, height: 1.45),
           ),

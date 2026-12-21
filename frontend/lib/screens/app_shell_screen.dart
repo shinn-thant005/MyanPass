@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import '../widgets/ai_status_badge.dart';
 import '../widgets/views/ai_chat_view.dart';
 import '../widgets/views/cross_check_view.dart';
 import '../widgets/views/history_view.dart';
@@ -14,12 +13,11 @@ import '../widgets/views/scan_add_view.dart';
 
 /// Persistent two-column MyanPass workspace shell:
 /// - Gmail-style collapsible left sidebar rail on desktop/web (`>= 900px`), `Drawer` on narrow viewports.
-/// - Clean top header bar with hamburger toggle, active section title, compact AI/backend status dot,
-///   and Light/Dark mode toggle.
+/// - Clean top header bar with hamburger toggle, active section title, and Light/Dark mode toggle.
 class AppShellScreen extends StatelessWidget {
   const AppShellScreen({super.key});
 
-  static const double _sidebarWidth = 240;
+  static const double _sidebarWidth = 252;
   static const double _collapsedSidebarWidth = 68;
   static const double _headerHeight = 56;
   static const double _sidebarHorizontalPadding = 10;
@@ -385,16 +383,6 @@ class _TopHeaderBar extends StatelessWidget {
     final palette = MyanPassPalette.of(context);
     final isDark = palette.isDark;
 
-    final isAiOnline = controller.systemStatus != null &&
-        controller.systemStatus!.status.toUpperCase() == 'UP' &&
-        controller.aiStatus == AiStatus.fastApiConnected;
-    final dotColor = isAiOnline ? palette.statusOnline : palette.statusFallback;
-    final statusTooltip = controller.systemStatus == null
-        ? 'နောက်ခံစနစ်သို့ ချိတ်ဆက်၍ မရသေးပါ သို့မဟုတ် စတင်နေပါသည် (${controller.aiStatus.badgeLabel})'
-        : (isAiOnline
-            ? 'ချိတ်ဆက်ပြီး · ${controller.aiStatus.badgeLabel}'
-            : 'အစမ်း / အရန်စနစ် · ${controller.aiStatus.badgeLabel}');
-
     return Container(
       height: height,
       padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
@@ -434,25 +422,6 @@ class _TopHeaderBar extends StatelessWidget {
               ),
             ),
           ),
-          Tooltip(
-            message: statusTooltip,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => _showStatusDialog(context, controller, palette),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 2),
           IconButton(
             tooltip: isDark ? 'အလင်းရောင်မုဒ်သို့ ပြောင်းမည်' : 'အမှောင်မုဒ်သို့ ပြောင်းမည်',
             visualDensity: VisualDensity.compact,
@@ -462,81 +431,6 @@ class _TopHeaderBar extends StatelessWidget {
               color: isDark ? const Color(0xFFFBBF24) : palette.textSecondary,
             ),
             onPressed: controller.toggleTheme,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showStatusDialog(
-    BuildContext context,
-    WorkstationController controller,
-    MyanPassPalette palette,
-  ) {
-    final sys = controller.systemStatus;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('စနစ်နှင့် AI အခြေအနေ', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AiStatusBadge(status: controller.aiStatus),
-              const SizedBox(height: 12),
-              _StatusLine('Backend API', controller.apiBaseUrl, palette),
-              _StatusLine('စနစ်အခြေအနေ', sys?.status ?? 'ချိတ်ဆက်မရပါ', palette),
-              _StatusLine('AI မုဒ်', sys?.aiModeConfigured.toUpperCase() ?? 'မသိရှိ', palette),
-              _StatusLine('အိမ်ထောင်စုများ', '${sys?.householdCount ?? '—'}', palette),
-              _StatusLine('နိုင်ငံသားများ', '${sys?.memberCount ?? '—'}', palette),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              controller.refreshHouseholds();
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('ပြန်လည်ရယူမည်'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('ပိတ်မည်'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine(this.label, this.value, this.palette);
-
-  final String label;
-  final String value;
-  final MyanPassPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 124,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textMuted, height: 1.3),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textPrimary),
-            ),
           ),
         ],
       ),

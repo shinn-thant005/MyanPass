@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import 'ai_status_badge.dart';
 import 'entity_forms.dart';
 
 class TopToolbar extends StatefulWidget {
@@ -313,7 +312,7 @@ class _TopToolbarState extends State<TopToolbar> {
               // Show History toggle chip (default OFF)
               FilterChip(
                 label: Text(
-                  'မှတ်တမ်းဟောင်း ပြမည်',
+                  'ယခင်မှတ်တမ်းများပြမည်',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -334,7 +333,7 @@ class _TopToolbarState extends State<TopToolbar> {
               ),
 
               IconButton(
-                tooltip: controller.displayMode == CanvasDisplayMode.genogram ? 'အစီအစဉ်တကျ ညှိမည်' : 'အပြင်အဆင် ပြန်လည်စီမည်',
+                tooltip: 'ဇယားအလိုအလျောက်စီမည်',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.auto_fix_high_outlined, size: 19, color: palette.textSecondary),
                 onPressed: controller.hasNodes ? controller.resetLayout : null,
@@ -367,8 +366,6 @@ class _TopToolbarState extends State<TopToolbar> {
                 ),
                 onPressed: controller.toggleTheme,
               ),
-
-              AiStatusBadge(status: controller.aiStatus, compact: true),
             ],
           ),
 

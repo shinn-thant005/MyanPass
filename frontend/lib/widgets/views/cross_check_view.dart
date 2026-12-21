@@ -5,7 +5,6 @@ import '../../models/enums.dart';
 import '../../models/graph_models.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
-import '../ai_status_badge.dart';
 import '../household_search_picker.dart';
 
 /// Clean standalone view for triggering and inspecting the active cross-check run.
@@ -249,7 +248,6 @@ class _RiskSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              AiStatusBadge(status: report.aiStatus, compact: true),
             ],
           ),
           const SizedBox(height: 10),
@@ -262,13 +260,16 @@ class _RiskSummaryCard extends StatelessWidget {
               color: accent,
             ),
           ),
-          if (report.summary != null && report.summary!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(report.summary!, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
-          ],
+          const SizedBox(height: 10),
+          Text(
+            report.findings.isEmpty
+                ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+                : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်',
+            style: TextStyle(fontSize: 13, color: palette.textPrimary),
+          ),
           const SizedBox(height: 6),
           Text(
-            'စစ်ဆေးပြီးသော မှတ်တမ်း ${report.checkedNodeCount} ခု · တွေ့ရှိချက် ${report.findings.length} ခု',
+            'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု',
             style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
           ),
         ],

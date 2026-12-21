@@ -284,7 +284,7 @@ Future<bool> showDivorceConfirmDialog(
               children: [
                 Text(
                   '"${member.fullNameEn}" နှင့် "$spouseName" အား ကွာရှင်းပြီးအဖြစ် မှတ်သားမည်လား?\n'
-                  'လက်ရှိ အိမ်ထောင်ဖက် ချိတ်ဆက်မှုကို မှတ်တမ်းဟောင်းတွင် သိမ်းဆည်းထားမည်ဖြစ်ပြီး သားသမီးများနှင့် မိဘချိတ်ဆက်မှုများကို မပြောင်းလဲပါ။',
+                  'လက်ရှိ အိမ်ထောင်ဖက် ချိတ်ဆက်မှုကို ယခင်မှတ်တမ်းများတွင် သိမ်းဆည်းထားမည်ဖြစ်ပြီး သားသမီးများနှင့် မိဘချိတ်ဆက်မှုများကို မပြောင်းလဲပါ။',
                   style: TextStyle(fontSize: 12.5, color: palette.textSecondary, height: 1.4),
                 ),
                 const SizedBox(height: 12),
@@ -1347,7 +1347,7 @@ Future<bool> showVitalStatusDialog(
               children: [
                 Text(
                   targetDeceased
-                      ? '"${member.fullNameEn}" အား မျိုးဆက်ပြပုံတွင် ကွယ်လွန်သူ အမှတ်အသား (X) နှင့် ကွယ်လွန်ချိန် အသက်ဖြင့် ဆက်လက်ပြသထားမည်ဖြစ်သည်။'
+                      ? '"${member.fullNameEn}" အား မိသားစုဇယားတွင် ကွယ်လွန်သူ အမှတ်အသား (X) နှင့် ကွယ်လွန်ချိန် အသက်ဖြင့် ဆက်လက်ပြသထားမည်ဖြစ်သည်။'
                       : '"${member.fullNameEn}" အား အသက်ရှင်လျက် အခြေအနေသို့ ပြန်လည်ပြောင်းလဲမည်လား?',
                   style: TextStyle(fontSize: 12.5, color: palette.textSecondary, height: 1.4),
                 ),

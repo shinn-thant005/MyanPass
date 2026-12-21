@@ -631,10 +631,14 @@ class WorkstationController extends ChangeNotifier {
       viewMode = result.viewMode;
       aiStatus = result.aiStatus;
       lastParsedIntent = result.parsedIntent;
-      aiBannerText = result.explanation;
+      final plainFilterSummary = result.matchedNodeIds.isNotEmpty
+          ? 'ကိုက်ညီသူ ${result.matchedNodeIds.length} ဦး တွေ့ရှိပြီး အထူးပြုဖော်ပြထားပါသည်'
+          : null;
+      final confirmation = _buildPlainSearchConfirmation(result);
+      aiBannerText = confirmation;
       isAiBannerVisible = true;
       aiMatchedNodeIds = result.matchedNodeIds.toSet();
-      aiFilterSummary = result.filterSummary;
+      aiFilterSummary = plainFilterSummary;
       _activeNrc = result.parsedIntent.nrcNumber;
       _activeUid = result.parsedIntent.uidNumber;
       _activeSerial = result.parsedIntent.serialNumber;
@@ -642,11 +646,9 @@ class WorkstationController extends ChangeNotifier {
 
       _replaceCanvasWith(result.graph.nodes, result.graph.edges);
       isDrawerOpen = false;
-      final summaryLine = (result.filterSummary != null && result.filterSummary!.isNotEmpty)
-          ? '${result.explanation}\n${result.filterSummary!}'
-          : (result.explanation.isNotEmpty
-              ? result.explanation
-              : 'နိုင်ငံသားမှတ်တမ်း ${result.graph.nodes.length} ဦး ဖွင့်ပြီးပါပြီ။');
+      final summaryLine = (plainFilterSummary != null && plainFilterSummary != confirmation)
+          ? '$confirmation\n$plainFilterSummary'
+          : confirmation;
       chatEntries.add(
         ChatEntry(
           isUser: false,
@@ -1395,9 +1397,65 @@ class WorkstationController extends ChangeNotifier {
     lastCenterTarget = _computeCentroid();
     centerRequestId++;
     infoMessage = displayMode == CanvasDisplayMode.genogram
-        ? 'မျိုးဆက်ပြပုံ အစီအစဉ်တကျ ညှိပြီးပါပြီ။'
-        : 'အပြင်အဆင် ပြန်လည်စီစဉ်ပြီးပါပြီ။';
+        ? 'မိသားစုဇယား အလိုအလျောက် စီစဉ်ပြီးပါပြီ။'
+        : 'ဇယားအလိုအလျောက် စီစဉ်ပြီးပါပြီ။';
     notifyListeners();
+  }
+
+  String _degreeLabelMm(int degree) {
+    return switch (degree) {
+      1 => 'ဆက်စပ်မှုအဆင့် ၁ ဆင့်',
+      2 => 'ဆက်စပ်မှုအဆင့် ၂ ဆင့်',
+      3 => 'ဆက်စပ်မှုအဆင့် ၃ ဆင့်',
+      _ => 'ဆက်စပ်မှုအဆင့် $degree',
+    };
+  }
+
+  bool _isTechnicalExplanation(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('local ai parsed') ||
+        lower.contains('local rule engine') ||
+        lower.contains('fastapi') ||
+        lower.contains('degraded') ||
+        lower.contains('mock') ||
+        lower.contains('ollama') ||
+        lower.contains('fallback');
+  }
+
+  String _buildPlainSearchConfirmation(NlQueryResponse result) {
+    final rawExplanation = result.explanation.trim();
+    final hasTarget = (result.parsedIntent.serialNumber?.trim().isNotEmpty ?? false) ||
+        (result.parsedIntent.nrcNumber?.trim().isNotEmpty ?? false) ||
+        (result.parsedIntent.uidNumber?.trim().isNotEmpty ?? false);
+
+    final needsClarification = result.parsedIntent.confidence <= 0.5 ||
+        (!hasTarget && result.graph.nodes.isEmpty);
+    if (needsClarification) {
+      final lower = rawExplanation.toLowerCase();
+      final isStandardMissingTarget = rawExplanation.isEmpty ||
+          _isTechnicalExplanation(rawExplanation) ||
+          lower.contains('household serial') ||
+          lower.contains('nrc') ||
+          lower.contains('include a') ||
+          lower.contains('specify');
+      if (isStandardMissingTarget) {
+        return 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ် ထည့်သွင်းရှာဖွေပေးပါ။';
+      }
+      return rawExplanation;
+    }
+
+    if (result.matchedNodeIds.isNotEmpty) {
+      return 'ကိုက်ညီသူ ${result.matchedNodeIds.length} ဦး တွေ့ရှိပြီး အထူးပြုဖော်ပြထားပါသည်';
+    }
+    final serial = result.parsedIntent.serialNumber?.trim();
+    if (serial != null && serial.isNotEmpty) {
+      return 'အိမ်ထောင်စု $serial ၏ ဆက်စပ်မှုပြဇယားကို ပြသထားပါသည် (${_degreeLabelMm(result.degree)})';
+    }
+    final nrc = result.parsedIntent.nrcNumber?.trim();
+    if (nrc != null && nrc.isNotEmpty) {
+      return 'မှတ်ပုံတင် $nrc ၏ ဆက်စပ်မှုပြဇယားကို ပြသထားပါသည် (${_degreeLabelMm(result.degree)})';
+    }
+    return 'ဆက်စပ်မှုပြဇယားကို ပြသထားပါသည် (လူဦးရေ ${result.graph.nodes.length} ဦး)';
   }
 
   void clearCanvas() {
@@ -1696,7 +1754,7 @@ class WorkstationController extends ChangeNotifier {
         final cross = father.householdId != member.householdId;
         add(father.id, member.id, EdgeType.fatherOf, 'ဖခင်', cross);
         kinshipConnected..add(father.id)..add(member.id);
-        if (cross) add(father.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
+        if (cross) add(father.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုချင်းဆက်စပ်မှု', true);
       }
 
       final mother = member.motherId != null ? _nodesById[member.motherId!] : null;
@@ -1704,7 +1762,7 @@ class WorkstationController extends ChangeNotifier {
         final cross = mother.householdId != member.householdId;
         add(mother.id, member.id, EdgeType.motherOf, 'မိခင်', cross);
         kinshipConnected..add(mother.id)..add(member.id);
-        if (cross) add(mother.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
+        if (cross) add(mother.id, member.id, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုချင်းဆက်စပ်မှု', true);
       }
 
       final spouse = member.spouseId != null ? _nodesById[member.spouseId!] : null;
@@ -1714,7 +1772,7 @@ class WorkstationController extends ChangeNotifier {
         final cross = spouse.householdId != member.householdId;
         add(a, b, EdgeType.spouseOf, 'အိမ်ထောင်ဖက်', cross);
         kinshipConnected..add(a)..add(b);
-        if (cross) add(a, b, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုဖြတ်ကျော်', true);
+        if (cross) add(a, b, EdgeType.crossHouseholdLink, 'အိမ်ထောင်စုချင်းဆက်စပ်မှု', true);
       }
     }
 

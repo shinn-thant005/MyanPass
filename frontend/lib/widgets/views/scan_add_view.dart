@@ -132,12 +132,13 @@ class _ScanAddViewState extends State<ScanAddView> {
       final result = await scanService.scanDocumentImage(image, docType: _docType);
       if (!mounted) return;
       _populateControllersFromDraft(result);
-      final summaryText = result.rawSummary.isNotEmpty
-          ? result.rawSummary
-          : 'အိမ်ထောင်စုဝင် ${result.members.length} ဦး ထုတ်ယူပြီးပါပြီ (ယုံကြည်ရမှု ${(result.confidence * 100).round()}%)။';
+      final memberSuffix = result.members.isNotEmpty
+          ? ' (အိမ်ထောင်စုဝင် ${result.members.length} ဦး)'
+          : '';
       setState(() {
         _draft = result;
-        _statusMessage = '[${result.aiStatus}] $summaryText သိမ်းဆည်းမီ အချက်အလက်များကို ပြန်လည်စစ်ဆေး ပြင်ဆင်ပါ။';
+        _statusMessage =
+            'စာရွက်စာတမ်းမှ အချက်အလက်များ ထုတ်ယူပြီးပါပြီ$memberSuffix — မှတ်တမ်းတွင် မသိမ်းဆည်းမီ စစ်ဆေးပြင်ဆင်ပေးပါ။';
       });
     } catch (e) {
       if (!mounted) return;
@@ -224,7 +225,6 @@ class _ScanAddViewState extends State<ScanAddView> {
   @override
   Widget build(BuildContext context) {
     final palette = MyanPassPalette.of(context);
-    final scanService = _resolveScanService(context);
     final controller = context.read<WorkstationController>();
 
     return ColoredBox(
@@ -235,7 +235,7 @@ class _ScanAddViewState extends State<ScanAddView> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              // Stub / adapter header note
+              // Brief user-facing intro card
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
@@ -251,26 +251,6 @@ class _ScanAddViewState extends State<ScanAddView> {
                       child: Text(
                         'ပုံစံ ၆၆/၆ ဓာတ်ပုံကို တင်သွင်း၍ အိမ်ထောင်စုနှင့် အိမ်ထောင်စုဝင် အချက်အလက်များကို ထုတ်ယူပြီး သိမ်းဆည်းမီ ပြန်လည်စစ်ဆေး ပြင်ဆင်နိုင်ပါသည်။',
                         style: TextStyle(fontSize: 12.5, color: palette.textSecondary),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: scanService.isMock
-                            ? palette.historyChipSelectedBg
-                            : palette.viewPillBg,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        scanService.engineLabel,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: scanService.isMock
-                              ? palette.historyChipSelectedFg
-                              : palette.viewPillFg,
-                        ),
                       ),
                     ),
                   ],
@@ -411,7 +391,7 @@ class _ScanAddViewState extends State<ScanAddView> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'PNG / JPG · သီးခြားခွဲထားသော ScanService အဆက်',
+                            'PNG / JPG ဖိုင်များ တင်သွင်းနိုင်ပါသည်',
                             style: TextStyle(fontSize: 11, color: palette.textMuted),
                           ),
                         ],

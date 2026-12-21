@@ -72,7 +72,7 @@ enum EdgeType {
   motherOf('MOTHER_OF', 'မိခင်'),
   spouseOf('SPOUSE_OF', 'အိမ်ထောင်ဖက်'),
   sameHousehold('SAME_HOUSEHOLD', 'တူညီအိမ်ထောင်စု'),
-  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'အိမ်ထောင်စုဖြတ်ကျော်'),
+  crossHouseholdLink('CROSS_HOUSEHOLD_LINK', 'အိမ်ထောင်စုချင်းဆက်စပ်မှု'),
   formerSpouseOf('FORMER_SPOUSE_OF', 'ကွာရှင်းပြီး'),
   previousHouseholdLink('PREVIOUS_HOUSEHOLD_LINK', 'ယခင်အိမ်ထောင်စု');
 
@@ -145,7 +145,7 @@ enum RelationType {
 }
 
 enum CanvasDisplayMode {
-  genogram('မျိုးဆက်ပြပုံ'),
+  genogram('မိသားစုဇယား'),
   cards('ကတ်ပုံစံ');
 
   const CanvasDisplayMode(this.label);
@@ -154,7 +154,7 @@ enum CanvasDisplayMode {
 }
 
 enum AppSection {
-  aiChat('AI စကားပြောခန်း'),
+  aiChat('AI ဖြင့်ရှာဖွေမည်'),
   records('မှတ်တမ်းများ'),
   scanAdd('စကင်ဖတ်ပြီး ထည့်မည်'),
   linkageGraph('ဆက်စပ်မှုပြဇယား'),

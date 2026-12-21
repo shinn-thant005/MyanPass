@@ -291,15 +291,15 @@ class MemberNode {
       case ViewMode.profession:
         return (occupation != null && occupation!.trim().isNotEmpty)
             ? occupation!.trim()
-            : 'အလုပ်အကိုင် မဖော်ပြ';
+            : 'အလုပ်အကိုင်မဖော်ပြထား';
       case ViewMode.city:
         return (currentCity != null && currentCity!.trim().isNotEmpty)
             ? currentCity!.trim()
-            : 'နေထိုင်ရာမြို့ မသိရှိ';
+            : 'မြို့မဖော်ပြထား';
       case ViewMode.originCity:
         return (originCity != null && originCity!.trim().isNotEmpty)
             ? originCity!.trim()
-            : 'ဇာတိမြို့ မသိရှိ';
+            : 'ဇာတိမြို့မဖော်ပြထား';
     }
   }
 

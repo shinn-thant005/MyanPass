@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import '../widgets/ai_status_badge.dart';
 import '../widgets/family_tree_canvas.dart';
 import '../widgets/inspector_panel.dart';
 import '../widgets/top_toolbar.dart';
@@ -47,8 +46,8 @@ class WorkstationScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    AiStatusBadge(status: controller.aiStatus, compact: true),
-                    const SizedBox(width: 10),
+                    Icon(Icons.info_outline_rounded, size: 16, color: palette.aiBannerFg),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         controller.aiBannerText!,
@@ -60,7 +59,7 @@ class WorkstationScreen extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'AI သတင်းစကား ပိတ်မည်',
+                      tooltip: 'အသိပေးချက် ပိတ်မည်',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(Icons.close_rounded, size: 16, color: palette.aiBannerFg),
                       onPressed: controller.dismissAiBanner,

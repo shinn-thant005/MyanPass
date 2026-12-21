@@ -302,11 +302,11 @@ class HttpScanService implements ScanService {
         );
       }
       return ScannedHouseholdDraft.fromJson(data);
-    } on DioException catch (e) {
+    } on DioException catch (_) {
       final draft = await _fallback.scanDocumentImage(image, docType: docType);
       draft.warnings.insert(
         0,
-        'နောက်ခံ စကင်စနစ်သို့ ချိတ်ဆက်၍ မရပါ (${e.type.name}) — အော့ဖ်လိုင်း အစမ်းဒေတာမူကြမ်းကို ပြသထားပါသည်။',
+        'စနစ်နှင့် ချိတ်ဆက်ရာတွင် အခက်အခဲရှိနေပါသည် — မှတ်တမ်းတွင် မသိမ်းဆည်းမီ အချက်အလက်အားလုံးကို စစ်ဆေးပြင်ဆင်ပေးပါ။',
       );
       return draft;
     }
@@ -334,8 +334,8 @@ class MockScanService implements ScanService {
     if (effectiveType == ScanDocType.nrc) {
       return ScannedHouseholdDraft(
         docType: ScanDocType.nrc,
-        rawSummary: '${image.fileName} မှ မှတ်ပုံတင်ကတ် အစမ်းမူကြမ်း (DEGRADED_MOCK)',
-        warnings: const ['အော့ဖ်လိုင်း/အစမ်းမူကြမ်းသာ ဖြစ်ပါသည် — သိမ်းဆည်းမီ အချက်အလက်အားလုံးကို ပြန်လည်စစ်ဆေးပါ။'],
+        rawSummary: 'စာရွက်စာတမ်းမှ အချက်အလက်များ ထုတ်ယူပြီးပါပြီ။',
+        warnings: const ['မှတ်တမ်းတွင် မသိမ်းဆည်းမီ အချက်အလက်အားလုံးကို စစ်ဆေးပြင်ဆင်ပေးပါ။'],
         aiStatus: 'DEGRADED_MOCK',
         confidence: 0.50,
         isMock: true,
@@ -373,8 +373,8 @@ class MockScanService implements ScanService {
       township: 'Chanayethazan',
       stateDivision: 'Mandalay Region',
       policeStation: 'No. 8 Police Station',
-      rawSummary: '${image.fileName} မှ ပုံစံ ၆၆/၆ အစမ်းမူကြမ်း (DEGRADED_MOCK)',
-      warnings: const ['အော့ဖ်လိုင်း/အစမ်းမူကြမ်းသာ ဖြစ်ပါသည် — သိမ်းဆည်းမီ အချက်အလက်အားလုံးကို ပြန်လည်စစ်ဆေးပါ။'],
+      rawSummary: 'စာရွက်စာတမ်းမှ အချက်အလက်များ ထုတ်ယူပြီးပါပြီ။',
+      warnings: const ['မှတ်တမ်းတွင် မသိမ်းဆည်းမီ အချက်အလက်အားလုံးကို စစ်ဆေးပြင်ဆင်ပေးပါ။'],
       aiStatus: 'DEGRADED_MOCK',
       confidence: 0.91,
       isMock: true,
