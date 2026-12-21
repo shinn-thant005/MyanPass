@@ -91,6 +91,7 @@ Return ONLY valid JSON with these exact keys:
   } | null
 }
 Rules:
+- If user mentions a Myanmar NRC number containing parentheses like 12/TaMaNa(N)142856, 9/MaHaMa(N)118342, or 12/TaMaNa(Naing)142856, ALWAYS set target_type="nrc" and keep the full NRC in target_value (do NOT classify NRCs as household).
 - Preserve full Burmese Form 66/6 household serial numbers including township prefix and dash: if user mentions e.g. တမန-၀၁၄၈၂၅, မအမ-၀၁၂၃၀၄, ပမန-၀၀၈၇၁၁, တကက-၀၀၃၂၉၀, ပခန-၀၀၆၁၄၅, or မလမ-၀၀၉၈၂၃, set target_type="household" and keep the FULL serial in target_value (e.g. target_value="တမန-၀၁၄၈၂၅"). Do NOT strip the Burmese township prefix.
 - For slash-format household serials like 12/TMN-004512, set target_type="household" and keep the FULL string in target_value (e.g. target_value="12/TMN-004512").
 - For legacy HH-101 or အိမ်ထောင်စုအမှတ် ၁၀၁ (digits only with no township prefix), set target_type="household" and target_value="101".
@@ -283,6 +284,13 @@ async def parse_query(user_input: str) -> QueryParseResponse:
             content = data.get("message", {}).get("content", "")
             parsed = json.loads(_strip_json_fences(content))
             validated = QueryParseResponse.model_validate(parsed)
+            # Guardrail: if target_value matches a Myanmar NRC, force target_type="nrc"
+            # even if the LLM misclassified it as "household".
+            if validated.target_value:
+                nrc_target = _NRC_REGEX.search(validated.target_value)
+                if nrc_target:
+                    validated.target_type = "nrc"
+                    validated.target_value = _normalize_nrc(nrc_target.group(1))
             # Guardrail: if the LLM stripped a Burmese Form 66/6 prefix (returning
             # digits-only or blank target_value), restore the full serial from input.
             mm_match = _MM_FORM66_HH_REGEX.search(user_input)

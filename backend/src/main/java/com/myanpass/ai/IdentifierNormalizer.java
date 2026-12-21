@@ -1,6 +1,7 @@
 package com.myanpass.ai;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Shared normalization helper for Myanmar NRC identifiers and household serial numbers
@@ -8,7 +9,24 @@ import java.util.Locale;
  */
 public final class IdentifierNormalizer {
 
+    private static final Pattern NRC_PATTERN = Pattern.compile(
+            "^\\d{1,2}/[A-Za-z]{3,10}\\((?:Naing|Ei|Pye|Tha|N|E|P|T)\\)\\d{5,7}$",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private IdentifierNormalizer() {
+    }
+
+    /**
+     * Returns {@code true} when the whitespace-stripped string matches standard Myanmar NRC format
+     * (e.g. {@code 12/TaMaNa(N)142856} or {@code 12/TaMaNa(Naing)142856}) case-insensitively.
+     */
+    public static boolean isNrcLike(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        String compact = raw.replaceAll("\\s+", "");
+        return NRC_PATTERN.matcher(compact).matches();
     }
 
     /**

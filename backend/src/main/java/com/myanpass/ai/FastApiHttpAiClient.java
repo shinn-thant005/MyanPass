@@ -85,23 +85,27 @@ public class FastApiHttpAiClient implements AiClientPort {
 
         if (targetValue != null) {
             String translatedTarget = IdentifierNormalizer.translateMyanmarDigits(targetValue);
-            switch (targetType) {
-                case "household", "hh", "serial", "serial_number" ->
-                        serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
-                case "nrc", "nrc_number" -> nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
-                case "uid", "uid_number" -> uidNumber = targetValue.replaceAll("\\s+", "");
-                case "citizen", "person", "member" -> {
-                    if (translatedTarget.contains("/")) {
-                        nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
-                    } else if (translatedTarget.toUpperCase(Locale.ROOT).startsWith("UID")) {
-                        uidNumber = targetValue.replaceAll("\\s+", "");
+            if (IdentifierNormalizer.isNrcLike(targetValue)) {
+                nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+            } else {
+                switch (targetType) {
+                    case "household", "hh", "serial", "serial_number" ->
+                            serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
+                    case "nrc", "nrc_number" -> nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                    case "uid", "uid_number" -> uidNumber = targetValue.replaceAll("\\s+", "");
+                    case "citizen", "person", "member" -> {
+                        if (translatedTarget.contains("/")) {
+                            nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                        } else if (translatedTarget.toUpperCase(Locale.ROOT).startsWith("UID")) {
+                            uidNumber = targetValue.replaceAll("\\s+", "");
+                        }
                     }
-                }
-                default -> {
-                    if (IdentifierNormalizer.isHouseholdSerialLike(targetValue)) {
-                        serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
-                    } else if (translatedTarget.contains("/")) {
-                        nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                    default -> {
+                        if (IdentifierNormalizer.isHouseholdSerialLike(targetValue)) {
+                            serialNumber = IdentifierNormalizer.normalizeHouseholdSerial(targetValue);
+                        } else if (translatedTarget.contains("/")) {
+                            nrcNumber = IdentifierNormalizer.normalizeNrc(targetValue);
+                        }
                     }
                 }
             }

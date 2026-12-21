@@ -203,4 +203,32 @@ class FastApiHttpAiClientTest {
         assertThat(result.displayFields()).isEmpty();
         server.verify();
     }
+
+    @Test
+    void parseIntent_routesMisclassifiedHouseholdNrcToNrcNumber() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {
+                          "action": "attribute_hierarchy",
+                          "target_type": "household",
+                          "target_value": "12/TaMaNa(N)142856",
+                          "degree": 2,
+                          "display_fields": ["profession"],
+                          "clarification_reason": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        ParsedIntentDto result = client.parseIntent("Show 2-degree profession hierarchy for 12/TaMaNa(N)142856");
+
+        assertThat(result.nrcNumber()).isEqualTo("12/TaMaNa(N)142856");
+        assertThat(result.serialNumber()).isNull();
+        assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
+        assertThat(result.degree()).isEqualTo(2);
+        assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
+        server.verify();
+    }
 }
