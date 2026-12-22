@@ -462,6 +462,7 @@ async def run_cross_check(subgraph: Dict[str, Any]) -> CrossCheckResponse:
         "stream": False,
         "think": False,
         "format": "json",
+        "options": {"num_predict": 600, "temperature": 0.2},
         "messages": [
             {"role": "system", "content": _CROSS_CHECK_SYSTEM_PROMPT},
             {"role": "user", "content": llm_prompt},

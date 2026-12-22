@@ -204,4 +204,12 @@ class ApiControllersTest {
                 .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.status").value(404));
     }
+
+    @Test
+    void crossCheckGet_returns405MethodNotAllowedEnvelope() throws Exception {
+        mockMvc.perform(get("/api/v1/verify/cross-check"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.errorCode").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.status").value(405));
+    }
 }

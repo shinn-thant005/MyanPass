@@ -170,6 +170,8 @@ class MyanPassApiClient {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/verify/cross-check',
         data: body,
+        // Allow extra time for local LLM (e.g., qwen3:8b) Burmese cross-check generation.
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
       );
       final data = response.data;
       if (data == null) throw ApiClientException('တိုက်ဆိုင်စစ်ဆေးမှု တုံ့ပြန်ချက် မရရှိပါ။');
@@ -388,8 +390,14 @@ class MyanPassApiClient {
   }
 
   ApiClientException _translateError(DioException error) {
-    if (error.type == DioExceptionType.receiveTimeout ||
-        error.type == DioExceptionType.sendTimeout) {
+    if (error.type == DioExceptionType.receiveTimeout) {
+      return ApiClientException(
+        'AI စစ်ဆေးမှု အချိန်ကျော်လွန်သွားပါသည် — ထပ်မံကြိုးစားပေးပါ။',
+        errorCode: 'TIMEOUT',
+        statusCode: error.response?.statusCode,
+      );
+    }
+    if (error.type == DioExceptionType.sendTimeout) {
       return ApiClientException(
         'စနစ်တုံ့ပြန်ချိန် အနည်းငယ် ကြာမြင့်နေပါသည် — ခဏစောင့်ပြီး ထပ်မံကြိုးစားပေးပါ။',
         errorCode: 'TIMEOUT',
