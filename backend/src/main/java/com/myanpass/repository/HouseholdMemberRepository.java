@@ -93,6 +93,9 @@ public interface HouseholdMemberRepository
             @Param("motherId") Long motherId
     );
 
+    @Query("SELECT m FROM HouseholdMember m LEFT JOIN FETCH m.household WHERE m.household.id = :householdId ORDER BY m.srNo ASC")
+    List<HouseholdMember> findByHouseholdIdOrderBySrNoAsc(@Param("householdId") Long householdId);
+
     @Query("SELECT COALESCE(MAX(m.srNo), 0) FROM HouseholdMember m WHERE m.household.id = :householdId")
     int findMaxSrNoByHouseholdId(@Param("householdId") Long householdId);
 

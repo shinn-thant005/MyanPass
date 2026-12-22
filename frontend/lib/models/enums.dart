@@ -1,8 +1,11 @@
 enum ViewMode {
   standard('STANDARD', 'ပုံမှန်'),
   profession('PROFESSION', 'အလုပ်အကိုင်'),
-  city('CITY', 'လက်ရှိနေထိုင်ရာမြို့'),
-  originCity('ORIGIN_CITY', 'ဇာတိမြို့');
+  city('CITY', 'လက်ရှိမြို့'),
+  originCity('ORIGIN_CITY', 'ဇာတိ'),
+  race('RACE', 'လူမျိုး'),
+  nationality('NATIONALITY', 'နိုင်ငံသား'),
+  religion('RELIGION', 'ဘာသာ');
 
   const ViewMode(this.wireValue, this.label);
 

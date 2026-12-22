@@ -6,10 +6,10 @@ import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import 'entity_forms.dart';
 import 'genogram_layout.dart';
 import 'genogram_widgets.dart';
 import 'tree_layout.dart';
+import 'unified_registry_search.dart';
 
 class FamilyTreeCanvas extends StatefulWidget {
   const FamilyTreeCanvas({super.key});
@@ -30,12 +30,6 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
   void dispose() {
     _transformController.dispose();
     super.dispose();
-  }
-
-  Offset? _globalToCanvas(Offset globalPosition) {
-    final renderBox = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null) return null;
-    return renderBox.globalToLocal(globalPosition);
   }
 
   void _centerOn(Offset canvasPoint, {double scale = 1.0}) {
@@ -121,68 +115,6 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
     return best;
   }
 
-  Offset? _edgeMidpoint(
-    GraphEdge edge,
-    Map<int, Offset> positions,
-    Map<int, HouseholdFrame> frameById,
-    CanvasDisplayMode displayMode,
-  ) {
-    final isGenogram = displayMode == CanvasDisplayMode.genogram;
-    final nodeW = isGenogram ? GenogramMetrics.boxWidth : TreeLayoutMetrics.nodeWidth;
-    final nodeH = isGenogram ? GenogramMetrics.boxHeight : TreeLayoutMetrics.nodeHeight;
-
-    final srcPos = positions[edge.sourceId];
-    if (srcPos == null) return null;
-
-    if (isGenogram && (edge.edgeType == EdgeType.spouseOf || edge.edgeType == EdgeType.formerSpouseOf)) {
-      final dstPos = positions[edge.targetId];
-      if (dstPos == null) return null;
-      final barY = math.max(srcPos.dy + nodeH, dstPos.dy + nodeH) + 18.0;
-      return Offset((srcPos.dx + dstPos.dx + nodeW) / 2, barY);
-    }
-
-    final srcRect = Rect.fromLTWH(srcPos.dx, srcPos.dy, nodeW, nodeH);
-    final Rect? dstRect = edge.edgeType == EdgeType.previousHouseholdLink
-        ? frameById[edge.targetId]?.rect
-        : (positions[edge.targetId] != null
-            ? Rect.fromLTWH(positions[edge.targetId]!.dx, positions[edge.targetId]!.dy, nodeW, nodeH)
-            : null);
-    if (dstRect == null) return null;
-
-    final (start, end, verticalAxis) = computeDynamicPorts(srcRect, dstRect);
-    final path = buildConnectorPath(start, end, verticalAxis);
-    final metrics = path.computeMetrics().toList();
-    if (metrics.isEmpty) return (start + end) / 2;
-    return metrics.first.getTangentForOffset(metrics.first.length / 2)?.position ?? (start + end) / 2;
-  }
-
-  Future<void> _confirmUnlink(BuildContext context, WorkstationController controller, GraphEdge edge) async {
-    final palette = MyanPassPalette.of(context);
-    final src = controller.findNodeById(edge.sourceId)?.fullNameEn ?? '#${edge.sourceId}';
-    final dst = controller.findNodeById(edge.targetId)?.fullNameEn ?? '#${edge.targetId}';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('ဆက်စပ်မှု ချိတ်ဆက်ချက် ဖျက်သိမ်းမည်', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-        content: Text(
-          '"$src" နှင့် "$dst" အကြား ${edge.edgeType.label} ချိတ်ဆက်မှုကို ဖြုတ်သိမ်းမည်လား?\nနိုင်ငံသားမှတ်တမ်း နှစ်ခုစလုံးကို မဖျက်ပါ။',
-          style: TextStyle(fontSize: 13, color: palette.textSecondary, height: 1.35),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('မလုပ်တော့ပါ')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('ဖြုတ်သိမ်းမည်'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await controller.unlinkEdge(edge);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<WorkstationController>();
@@ -216,8 +148,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
         // Strictly click-driven selection focus set (null when nothing is selected).
         final focusRelatedIds = controller.activeFocusRelatedIds;
 
-        final isLinking = controller.activeLinkSourceId != null;
-        final isInteracting = controller.draggingNodeId != null || isLinking;
+        final isInteracting = controller.draggingNodeId != null;
 
         final orderedNodes = [...nodes]..sort((a, b) {
             final scoreA = a.id == controller.draggingNodeId
@@ -230,9 +161,6 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
           });
 
         final selectedEdge = controller.selectedEdge;
-        final selectedEdgeMid = selectedEdge == null
-            ? null
-            : _edgeMidpoint(selectedEdge, positions, frameById, controller.displayMode);
 
         final selectedNodeHasPrevHh = (controller.selectedNodeHistory?.memberId == controller.selectedNode?.id) &&
             (controller.selectedNodeHistory?.previousHouseholds.isNotEmpty ?? false);
@@ -259,94 +187,85 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                       children: [
                         // 1. Edge routing, grid, and blank-space click-to-deselect handler
                         Positioned.fill(
-                          child: IgnorePointer(
-                            ignoring: isLinking,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onTapUp: (details) {
-                                if (isLinking || controller.draggingNodeId != null) return;
-                                final hit = _hitTestUnlinkableEdge(
-                                  details.localPosition,
-                                  edges,
-                                  positions,
-                                  controller.displayMode,
-                                );
-                                if (hit != null) {
-                                  controller.selectEdge(hit);
-                                } else {
-                                  // Clicking blank canvas clears node selection & restores full opacity.
-                                  controller.clearSelection();
-                                }
-                              },
-                              child: CustomPaint(
-                                painter: isGenogram
-                                    ? GenogramEdgesPainter(
-                                        nodes: nodes,
-                                        positions: positions,
-                                        edges: edges,
-                                        palette: palette,
-                                        selectedEdge: selectedEdge,
-                                        focusRelatedIds: focusRelatedIds,
-                                      )
-                                    : _CardEdgesPainter(
-                                        positions: positions,
-                                        edges: edges,
-                                        frames: frames,
-                                        frameById: frameById,
-                                        palette: palette,
-                                        selectedEdge: selectedEdge,
-                                        focusRelatedIds: focusRelatedIds,
-                                        highlightedFrameId: controller.hoveredHouseholdFrameId,
-                                        selectedHouseholdId: controller.selectedHousehold?.id,
-                                      ),
-                              ),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTapUp: (details) {
+                              if (controller.draggingNodeId != null) return;
+                              final hit = _hitTestUnlinkableEdge(
+                                details.localPosition,
+                                edges,
+                                positions,
+                                controller.displayMode,
+                              );
+                              if (hit != null) {
+                                controller.selectEdge(hit);
+                              } else {
+                                // Clicking blank canvas clears node selection & restores full opacity.
+                                controller.clearSelection();
+                              }
+                            },
+                            child: CustomPaint(
+                              painter: isGenogram
+                                  ? GenogramEdgesPainter(
+                                      nodes: nodes,
+                                      positions: positions,
+                                      edges: edges,
+                                      palette: palette,
+                                      selectedEdge: selectedEdge,
+                                      focusRelatedIds: focusRelatedIds,
+                                    )
+                                  : _CardEdgesPainter(
+                                      positions: positions,
+                                      edges: edges,
+                                      frames: frames,
+                                      frameById: frameById,
+                                      palette: palette,
+                                      selectedEdge: selectedEdge,
+                                      focusRelatedIds: focusRelatedIds,
+                                      selectedHouseholdId: controller.selectedHousehold?.id,
+                                    ),
                             ),
                           ),
                         ),
 
-                        // 2. Household frame headers (Cards mode ONLY)
+                        // 2. Household frame headers (Cards mode ONLY — read-only inspection)
                         if (!isGenogram)
                           for (final frame in frames)
                             Positioned(
                               left: frame.rect.left + 10,
                               top: frame.rect.top + 6,
-                              child: IgnorePointer(
-                                ignoring: isLinking,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(6),
-                                  onTap: () => controller.selectHouseholdFrame(frame),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => controller.selectHouseholdFrame(frame),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        frame.serialNumber,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: palette.accent,
+                                        ),
+                                      ),
+                                      if (frame.subtitle.isNotEmpty)
                                         Text(
-                                          frame.serialNumber,
+                                          '  ·  ${frame.subtitle}',
                                           style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: palette.accent,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: palette.textMuted,
                                           ),
                                         ),
-                                        if (frame.subtitle.isNotEmpty)
-                                          Text(
-                                            '  ·  ${frame.subtitle}',
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: palette.textMuted,
-                                            ),
-                                          ),
-                                        const SizedBox(width: 4),
-                                        Icon(Icons.edit_outlined, size: 11, color: palette.textMuted),
-                                      ],
-                                    ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
 
-                        // 3. Draggable citizen nodes (zero hover-dimming; click selects & dims unrelated)
+                        // 3. Read-only citizen nodes (visual rearrangement drag only; zero linking/mutation)
                         for (final node in orderedNodes)
                           if (positions[node.id] case final Offset pos)
                             Positioned(
@@ -367,9 +286,6 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                                 isDragging: controller.draggingNodeId == node.id,
                                 isDimmed: focusRelatedIds != null && !focusRelatedIds.contains(node.id),
                                 isAiMatch: controller.aiMatchedNodeIds.contains(node.id),
-                                isLinkSource: controller.activeLinkSourceId == node.id,
-                                isLinkTargetHovered: controller.linkingHoveredTargetNodeId == node.id,
-                                isAnyLinkActive: isLinking,
                                 showPrevHhBadge: isGenogram &&
                                     controller.showHistory &&
                                     controller.selectedNode?.id == node.id &&
@@ -390,108 +306,11 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
                                 onTap: () => controller.selectNode(node, openDrawer: true),
                                 onPanStart: () => controller.startDraggingNode(node.id),
                                 onPanUpdate: (delta) => controller.moveNodeBy(node.id, delta),
-                                onPanEnd: () async {
-                                  final targetFrame = controller.endDraggingNode();
-                                  if (!isGenogram && targetFrame != null && mounted) {
-                                    await showMoveHouseholdDialog(context, member: node, targetFrame: targetFrame);
-                                  }
-                                },
-                                onLinkPointerDown: (globalPos) {
-                                  final pt = _globalToCanvas(globalPos);
-                                  if (pt != null) controller.startLinking(node.id, pt);
-                                },
-                                onLinkPointerMove: (globalPos) {
-                                  final pt = _globalToCanvas(globalPos);
-                                  if (pt != null) controller.updateLinkingCursor(pt);
-                                },
-                                onLinkPointerUp: () async {
-                                  final targetNodeId = controller.linkingHoveredTargetNodeId;
-                                  final targetHhId = controller.hoveredHouseholdFrameId;
-                                  controller.cancelLinking();
-
-                                  if (!mounted) return;
-                                  if (targetNodeId != null) {
-                                    final targetNode = controller.findNodeById(targetNodeId);
-                                    if (targetNode != null) {
-                                      await showLinkRelationDialog(context, source: node, target: targetNode);
-                                    }
-                                  } else if (!isGenogram && targetHhId != null && targetHhId != node.householdId) {
-                                    HouseholdFrame? frame;
-                                    for (final f in controller.activeFrames) {
-                                      if (f.householdId == targetHhId) {
-                                        frame = f;
-                                        break;
-                                      }
-                                    }
-                                    if (frame != null) {
-                                      await showMoveHouseholdDialog(context, member: node, targetFrame: frame);
-                                    }
-                                  }
-                                },
-                                onLinkCancel: controller.cancelLinking,
+                                onPanEnd: controller.endDraggingNode,
                                 onToggleCollapse: () => controller.toggleCollapseBranch(node.id),
                                 onExpand: (dir) => controller.expandDirection(node.id, dir),
                               ),
                             ),
-
-                        // 4. Floating Unlink chip anchored to selected edge midpoint
-                        if (selectedEdge != null &&
-                            selectedEdgeMid != null &&
-                            !isLinking &&
-                            selectedEdge.edgeType != EdgeType.formerSpouseOf)
-                          Positioned(
-                            left: selectedEdgeMid.dx - 52,
-                            top: selectedEdgeMid.dy - 18,
-                            child: Material(
-                              elevation: 4,
-                              color: palette.errorBg,
-                              borderRadius: BorderRadius.circular(999),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: () => _confirmUnlink(context, controller, selectedEdge),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: palette.errorFg),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.link_off_rounded, size: 13, color: palette.errorFg),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${selectedEdge.edgeType.label} ဖြုတ်သိမ်းမည်',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: palette.errorFg,
-                                          height: 1.3,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                        // 5. Dedicated top-level IgnorePointer rubber-band preview line
-                        if (controller.activeLinkSourceId != null && controller.activeLinkCursorPosition != null)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: CustomPaint(
-                                painter: _ActiveLinkPreviewPainter(
-                                  sourcePos: positions[controller.activeLinkSourceId],
-                                  sourceWidth: nodeW,
-                                  cursorPos: controller.activeLinkCursorPosition!,
-                                  color: palette.accentTeal,
-                                  hasValidTarget: controller.linkingHoveredTargetNodeId != null ||
-                                      (!isGenogram && controller.hoveredHouseholdFrameId != null),
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -503,16 +322,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
               Center(
                 child: _EmptyCanvasPrompt(
                   palette: palette,
-                  onTryNrc: () {
-                    controller.setLookupType(LookupType.nrc);
-                    controller.searchStructured('12/TaMaNa(N)142856');
-                  },
-                  onTryHousehold: () {
-                    controller.setLookupType(LookupType.serialNumber);
-                    controller.searchStructured('HH-101');
-                  },
-                  onTryAddPerson: () => showPersonFormDialog(context),
-                  onTryAi: () => controller.runNaturalLanguageQuery('Show profession hierarchy for HH-101'),
+                  controller: controller,
                 ),
               ),
 
@@ -592,7 +402,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
               ),
             ),
 
-            if (controller.isLoadingGraph || controller.isSaving)
+            if (controller.isLoadingGraph)
               const Positioned(
                 top: 0,
                 left: 0,
@@ -606,7 +416,7 @@ class _FamilyTreeCanvasState extends State<FamilyTreeCanvas> {
   }
 }
 
-class _DraggableNodeWithHandles extends StatefulWidget {
+class _DraggableNodeWithHandles extends StatelessWidget {
   const _DraggableNodeWithHandles({
     required this.node,
     required this.nodeWidth,
@@ -619,9 +429,6 @@ class _DraggableNodeWithHandles extends StatefulWidget {
     required this.isDragging,
     required this.isDimmed,
     this.isAiMatch = false,
-    required this.isLinkSource,
-    required this.isLinkTargetHovered,
-    required this.isAnyLinkActive,
     required this.showPrevHhBadge,
     this.flaggedSeverity,
     required this.findingCount,
@@ -640,10 +447,6 @@ class _DraggableNodeWithHandles extends StatefulWidget {
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
-    required this.onLinkPointerDown,
-    required this.onLinkPointerMove,
-    required this.onLinkPointerUp,
-    required this.onLinkCancel,
     required this.onToggleCollapse,
     required this.onExpand,
   });
@@ -659,9 +462,6 @@ class _DraggableNodeWithHandles extends StatefulWidget {
   final bool isDragging;
   final bool isDimmed;
   final bool isAiMatch;
-  final bool isLinkSource;
-  final bool isLinkTargetHovered;
-  final bool isAnyLinkActive;
   final bool showPrevHhBadge;
   final Severity? flaggedSeverity;
   final int findingCount;
@@ -680,119 +480,50 @@ class _DraggableNodeWithHandles extends StatefulWidget {
   final VoidCallback onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
-  final ValueChanged<Offset> onLinkPointerDown;
-  final ValueChanged<Offset> onLinkPointerMove;
-  final VoidCallback onLinkPointerUp;
-  final VoidCallback onLinkCancel;
   final VoidCallback onToggleCollapse;
   final ValueChanged<RelationDirection> onExpand;
 
   @override
-  State<_DraggableNodeWithHandles> createState() => _DraggableNodeWithHandlesState();
-}
-
-class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
-  int? _activeLinkPointerId;
-
-  @override
   Widget build(BuildContext context) {
-    // Strictly click-selection driven controls (zero hover rebuilds or dimming).
-    final showHandles = widget.isSelected ||
-        widget.isLinkSource ||
-        widget.isUpLoading ||
-        widget.isDownLoading ||
-        widget.isLeftLoading ||
-        widget.isRightLoading;
+    // Strictly click-selection driven controls (read-only directional expansion).
+    final showHandles = isSelected ||
+        isUpLoading ||
+        isDownLoading ||
+        isLeftLoading ||
+        isRightLoading;
 
-    final node = widget.node;
-    final palette = widget.palette;
-    final isGenogram = widget.displayMode == CanvasDisplayMode.genogram;
+    final isGenogram = displayMode == CanvasDisplayMode.genogram;
     final isDeceased = node.effectiveDeceased;
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 140),
-      opacity: widget.isDimmed && !widget.isLinkTargetHovered ? 0.25 : 1.0,
+      opacity: isDimmed ? 0.25 : 1.0,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Padding(
-            padding: EdgeInsets.all(widget.handlePad),
-            child: IgnorePointer(
-              ignoring: widget.isAnyLinkActive && !widget.isLinkSource,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.isAnyLinkActive ? null : widget.onTap,
-                onPanStart: widget.isAnyLinkActive ? null : (_) => widget.onPanStart(),
-                onPanUpdate: widget.isAnyLinkActive ? null : (details) => widget.onPanUpdate(details.delta),
-                onPanEnd: widget.isAnyLinkActive ? null : (_) => widget.onPanEnd(),
-                onPanCancel: widget.isAnyLinkActive ? null : widget.onPanEnd,
-                child: MouseRegion(
-                  cursor: widget.isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.click,
-                  child: isGenogram
-                      ? _buildGenogramNodeBody(node, isDeceased, palette)
-                      : _buildCardNodeBody(node, isDeceased, palette),
-                ),
+            padding: EdgeInsets.all(handlePad),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              onPanStart: (_) => onPanStart(),
+              onPanUpdate: (details) => onPanUpdate(details.delta),
+              onPanEnd: (_) => onPanEnd(),
+              onPanCancel: onPanEnd,
+              child: MouseRegion(
+                cursor: isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.click,
+                child: isGenogram
+                    ? _buildGenogramNodeBody(node, isDeceased, palette)
+                    : _buildCardNodeBody(node, isDeceased, palette),
               ),
             ),
           ),
 
-          // Raw Listener on corner Link port (visible on selected node)
-          if (showHandles && !widget.isDragging)
-            Positioned(
-              top: widget.handlePad - 10,
-              right: widget.handlePad - 10,
-              child: Tooltip(
-                message: isGenogram
-                    ? 'အခြားသူတစ်ဦးနှင့် ချိတ်ဆက်ရန် ဆွဲယူပါ'
-                    : 'အခြားသူနှင့် ချိတ်ဆက်ရန် သို့မဟုတ် အိမ်ထောင်စုသို့ ပြောင်းရွှေ့ရန် ဆွဲယူပါ',
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (event) {
-                    if (_activeLinkPointerId != null) return;
-                    _activeLinkPointerId = event.pointer;
-                    widget.onLinkPointerDown(event.position);
-                  },
-                  onPointerMove: (event) {
-                    if (event.pointer != _activeLinkPointerId) return;
-                    widget.onLinkPointerMove(event.position);
-                  },
-                  onPointerUp: (event) {
-                    if (event.pointer != _activeLinkPointerId) return;
-                    _activeLinkPointerId = null;
-                    widget.onLinkPointerUp();
-                  },
-                  onPointerCancel: (event) {
-                    if (event.pointer != _activeLinkPointerId) return;
-                    _activeLinkPointerId = null;
-                    widget.onLinkCancel();
-                  },
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.precise,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: palette.accentTeal,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: palette.surface, width: 1.8),
-                        boxShadow: const [BoxShadow(color: Color(0x350F172A), blurRadius: 4, offset: Offset(0, 1))],
-                      ),
-                      child: Icon(
-                        Icons.link_rounded,
-                        size: 12,
-                        color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
           // Highlight pill badge on nodes matched by an AI Chat attribute filter
-          if (widget.isAiMatch && !widget.isDragging)
+          if (isAiMatch && !isDragging)
             Positioned(
-              top: widget.handlePad - 10,
-              left: widget.handlePad - 6,
+              top: handlePad - 10,
+              left: handlePad - 6,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                 decoration: BoxDecoration(
@@ -813,10 +544,10 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
             ),
 
           // Subtle tiny badge on selected node in Genogram mode when previous household history exists
-          if (widget.showPrevHhBadge && !widget.isDragging)
+          if (showPrevHhBadge && !isDragging)
             Positioned(
-              top: widget.handlePad - 8,
-              left: widget.handlePad - 8,
+              top: handlePad - 8,
+              left: handlePad - 8,
               child: Tooltip(
                 message: 'ယခင်အိမ်ထောင်စု မှတ်တမ်းရှိပါသည် — အသေးစိတ်အကွက်ရှိ ယခင်မှတ်တမ်းများကို ကြည့်ပါ',
                 child: Container(
@@ -835,29 +566,29 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
             ),
 
           // Subtle branch collapse/expand toggle when node has children on canvas
-          if (widget.hasChildrenOnCanvas && (showHandles || widget.isCollapsed) && !widget.isDragging && !widget.isAnyLinkActive)
+          if (hasChildrenOnCanvas && (showHandles || isCollapsed) && !isDragging)
             Positioned(
-              bottom: widget.handlePad - 10,
-              right: widget.handlePad - 6,
+              bottom: handlePad - 10,
+              right: handlePad - 6,
               child: Tooltip(
-                message: widget.isCollapsed
-                    ? 'ဖုံးကွယ်ထားသော မျိုးဆက် ${widget.hiddenDescendantCount} ဦးကို ဖြန့်ပြမည်'
+                message: isCollapsed
+                    ? 'ဖုံးကွယ်ထားသော မျိုးဆက် $hiddenDescendantCount ဦးကို ဖြန့်ပြမည်'
                     : 'အကိုင်းအခက်ကို ခေါက်သိမ်းမည်',
                 child: Material(
-                  color: widget.isCollapsed ? palette.accent : palette.surface,
+                  color: isCollapsed ? palette.accent : palette.surface,
                   shape: StadiumBorder(side: BorderSide(color: palette.accent, width: 1.1)),
                   elevation: 1.5,
                   child: InkWell(
                     customBorder: const StadiumBorder(),
-                    onTap: widget.onToggleCollapse,
+                    onTap: onToggleCollapse,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       child: Text(
-                        widget.isCollapsed ? '+${widget.hiddenDescendantCount}' : '−',
+                        isCollapsed ? '+$hiddenDescendantCount' : '−',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
-                          color: widget.isCollapsed
+                          color: isCollapsed
                               ? (palette.isDark ? const Color(0xFF0F172A) : Colors.white)
                               : palette.accent,
                         ),
@@ -868,8 +599,8 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               ),
             ),
 
-          // 4-way click-to-branch directional buttons (shown on selected node)
-          if (showHandles && !widget.isDragging && !widget.isAnyLinkActive) ...[
+          // 4-way click-to-branch directional buttons (read-only expansion on selected node)
+          if (showHandles && !isDragging) ...[
             Align(
               alignment: Alignment.topCenter,
               child: Padding(
@@ -877,10 +608,10 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 child: _BranchButton(
                   icon: Icons.keyboard_arrow_up_rounded,
                   palette: palette,
-                  enabled: widget.upState.$1,
-                  tooltip: widget.upState.$2,
-                  loading: widget.isUpLoading,
-                  onTap: () => widget.onExpand(RelationDirection.up),
+                  enabled: upState.$1,
+                  tooltip: upState.$2,
+                  loading: isUpLoading,
+                  onTap: () => onExpand(RelationDirection.up),
                 ),
               ),
             ),
@@ -891,10 +622,10 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 child: _BranchButton(
                   icon: Icons.keyboard_arrow_down_rounded,
                   palette: palette,
-                  enabled: widget.downState.$1,
-                  tooltip: widget.downState.$2,
-                  loading: widget.isDownLoading,
-                  onTap: () => widget.onExpand(RelationDirection.down),
+                  enabled: downState.$1,
+                  tooltip: downState.$2,
+                  loading: isDownLoading,
+                  onTap: () => onExpand(RelationDirection.down),
                 ),
               ),
             ),
@@ -905,10 +636,10 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 child: _BranchButton(
                   icon: Icons.keyboard_arrow_left_rounded,
                   palette: palette,
-                  enabled: widget.leftState.$1,
-                  tooltip: widget.leftState.$2,
-                  loading: widget.isLeftLoading,
-                  onTap: () => widget.onExpand(RelationDirection.left),
+                  enabled: leftState.$1,
+                  tooltip: leftState.$2,
+                  loading: isLeftLoading,
+                  onTap: () => onExpand(RelationDirection.left),
                 ),
               ),
             ),
@@ -919,10 +650,10 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 child: _BranchButton(
                   icon: Icons.keyboard_arrow_right_rounded,
                   palette: palette,
-                  enabled: widget.rightState.$1,
-                  tooltip: widget.rightState.$2,
-                  loading: widget.isRightLoading,
-                  onTap: () => widget.onExpand(RelationDirection.right),
+                  enabled: rightState.$1,
+                  tooltip: rightState.$2,
+                  loading: isRightLoading,
+                  onTap: () => onExpand(RelationDirection.right),
                 ),
               ),
             ),
@@ -933,15 +664,15 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
   }
 
   Widget _buildGenogramNodeBody(MemberNode node, bool isDeceased, MyanPassPalette palette) {
-    final projected = node.projectedPrimaryLabel(widget.viewMode);
+    final projected = node.projectedPrimaryLabel(viewMode);
     return SizedBox(
-      width: widget.nodeWidth,
-      height: widget.nodeHeight,
+      width: nodeWidth,
+      height: nodeHeight,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           DecoratedBox(
-            decoration: widget.isAiMatch
+            decoration: isAiMatch
                 ? BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(color: palette.accentTeal, width: 2.2),
@@ -958,9 +689,8 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               sex: node.sex,
               isDeceased: isDeceased,
               palette: palette,
-              isSelected: widget.isSelected,
-              isLinkTarget: widget.isLinkTargetHovered,
-              flaggedSeverity: widget.flaggedSeverity,
+              isSelected: isSelected,
+              flaggedSeverity: flaggedSeverity,
             ),
           ),
           const SizedBox(height: 3),
@@ -1006,7 +736,7 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
               ),
             ],
           ),
-          if (widget.viewMode != ViewMode.standard) ...[
+          if (viewMode != ViewMode.standard) ...[
             const SizedBox(height: 3),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -1029,45 +759,39 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
   }
 
   Widget _buildCardNodeBody(MemberNode node, bool isDeceased, MyanPassPalette palette) {
-    final borderColor = widget.isLinkTargetHovered
+    final borderColor = isAiMatch
         ? palette.accentTeal
-        : (widget.isLinkSource
-            ? palette.accentTeal
-            : (widget.isAiMatch
-                ? palette.accentTeal
-                : (widget.flaggedSeverity != null
-                    ? palette.severityAccent(widget.flaggedSeverity!)
-                    : (widget.isSelected
-                        ? palette.accent
-                        : (isDeceased ? palette.deceasedBorder : palette.border)))));
-    final bgColor = widget.isLinkTargetHovered
-        ? palette.linkTargetBg
-        : (widget.flaggedSeverity != null
-            ? palette.severitySurface(widget.flaggedSeverity!)
-            : (isDeceased ? palette.deceasedFill : palette.surface));
+        : (flaggedSeverity != null
+            ? palette.severityAccent(flaggedSeverity!)
+            : (isSelected
+                ? palette.accent
+                : (isDeceased ? palette.deceasedBorder : palette.border)));
+    final bgColor = flaggedSeverity != null
+        ? palette.severitySurface(flaggedSeverity!)
+        : (isDeceased ? palette.deceasedFill : palette.surface);
     final isMovedOut = node.recordStatus == RecordStatus.movedOut;
-    final primary = node.projectedPrimaryLabel(widget.viewMode);
-    final secondary = node.projectedSecondaryLabel(widget.viewMode);
+    final primary = node.projectedPrimaryLabel(viewMode);
+    final secondary = node.projectedSecondaryLabel(viewMode);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 100),
-      width: widget.nodeWidth,
-      height: widget.nodeHeight,
+      width: nodeWidth,
+      height: nodeHeight,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: borderColor,
-          width: (widget.isSelected || widget.isAiMatch || widget.flaggedSeverity != null || widget.isLinkTargetHovered) ? 2.2 : 1.15,
+          width: (isSelected || isAiMatch || flaggedSeverity != null) ? 2.2 : 1.15,
         ),
         boxShadow: [
           BoxShadow(
-            color: widget.isDragging
+            color: isDragging
                 ? const Color(0x38000000)
                 : (palette.isDark ? const Color(0x28000000) : const Color(0x120F172A)),
-            blurRadius: widget.isDragging ? 14 : 4,
-            offset: Offset(0, widget.isDragging ? 6 : 2),
+            blurRadius: isDragging ? 14 : 4,
+            offset: Offset(0, isDragging ? 6 : 2),
           ),
         ],
       ),
@@ -1094,12 +818,12 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
                 ),
               ),
               const SizedBox(width: 4),
-              if (widget.flaggedSeverity != null)
+              if (flaggedSeverity != null)
                 _SmallStatusTag(
-                  label: widget.findingCount > 1
-                      ? '${widget.flaggedSeverity!.label} (${widget.findingCount})'
-                      : widget.flaggedSeverity!.label,
-                  bg: palette.severityAccent(widget.flaggedSeverity!),
+                  label: findingCount > 1
+                      ? '${flaggedSeverity!.label} ($findingCount)'
+                      : flaggedSeverity!.label,
+                  bg: palette.severityAccent(flaggedSeverity!),
                   fg: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                 )
               else if (isDeceased)
@@ -1155,67 +879,6 @@ class _DraggableNodeWithHandlesState extends State<_DraggableNodeWithHandles> {
   }
 }
 
-class _ActiveLinkPreviewPainter extends CustomPainter {
-  _ActiveLinkPreviewPainter({
-    required this.sourcePos,
-    required this.sourceWidth,
-    required this.cursorPos,
-    required this.color,
-    required this.hasValidTarget,
-  });
-
-  final Offset? sourcePos;
-  final double sourceWidth;
-  final Offset cursorPos;
-  final Color color;
-  final bool hasValidTarget;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (sourcePos == null) return;
-    final start = Offset(sourcePos!.dx + sourceWidth, sourcePos!.dy);
-
-    final path = Path()
-      ..moveTo(start.dx, start.dy)
-      ..lineTo(cursorPos.dx, cursorPos.dy);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = hasValidTarget ? 2.8 : 2.2
-      ..strokeCap = StrokeCap.round;
-
-    for (final metric in path.computeMetrics()) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final next = math.min(distance + 7.0, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance = next + 5.0;
-      }
-    }
-
-    canvas.drawCircle(start, 4.5, Paint()..color = color);
-    canvas.drawCircle(cursorPos, hasValidTarget ? 7.5 : 5.0, Paint()..color = color.withAlpha(hasValidTarget ? 70 : 220));
-    if (hasValidTarget) {
-      canvas.drawCircle(
-        cursorPos,
-        7.5,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ActiveLinkPreviewPainter oldDelegate) {
-    return oldDelegate.sourcePos != sourcePos ||
-        oldDelegate.cursorPos != cursorPos ||
-        oldDelegate.color != color ||
-        oldDelegate.hasValidTarget != hasValidTarget;
-  }
-}
-
 class _CardEdgesPainter extends CustomPainter {
   _CardEdgesPainter({
     required this.positions,
@@ -1225,7 +888,6 @@ class _CardEdgesPainter extends CustomPainter {
     required this.palette,
     this.selectedEdge,
     this.focusRelatedIds,
-    this.highlightedFrameId,
     this.selectedHouseholdId,
   });
 
@@ -1236,7 +898,6 @@ class _CardEdgesPainter extends CustomPainter {
   final MyanPassPalette palette;
   final GraphEdge? selectedEdge;
   final Set<int>? focusRelatedIds;
-  final int? highlightedFrameId;
   final int? selectedHouseholdId;
 
   @override
@@ -1251,22 +912,19 @@ class _CardEdgesPainter extends CustomPainter {
 
     // Household frames (Cards mode ONLY) adapted cleanly to Light & Dark modes
     for (final frame in frames) {
-      final isHighlighted = frame.householdId == highlightedFrameId;
       final isSelected = frame.householdId == selectedHouseholdId;
       final rrect = RRect.fromRectAndRadius(frame.rect, const Radius.circular(16));
       canvas.drawRRect(
         rrect,
-        Paint()..color = isHighlighted ? palette.linkTargetBg.withAlpha(155) : palette.frameFill,
+        Paint()..color = palette.frameFill,
       );
       _drawDashedPath(
         canvas,
         Path()..addRRect(rrect),
         Paint()
-          ..color = isHighlighted
-              ? palette.accentTeal
-              : (isSelected ? palette.accent : palette.frameBorder)
+          ..color = isSelected ? palette.accent : palette.frameBorder
           ..style = PaintingStyle.stroke
-          ..strokeWidth = (isHighlighted || isSelected) ? 2.4 : 1.2,
+          ..strokeWidth = isSelected ? 2.4 : 1.2,
         dash: 6,
         gap: 5,
       );
@@ -1429,32 +1087,27 @@ class _BranchButton extends StatelessWidget {
 class _EmptyCanvasPrompt extends StatelessWidget {
   const _EmptyCanvasPrompt({
     required this.palette,
-    required this.onTryNrc,
-    required this.onTryHousehold,
-    required this.onTryAddPerson,
-    required this.onTryAi,
+    required this.controller,
   });
 
   final MyanPassPalette palette;
-  final VoidCallback onTryNrc;
-  final VoidCallback onTryHousehold;
-  final VoidCallback onTryAddPerson;
-  final VoidCallback onTryAi;
+  final WorkstationController controller;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxWidth: 460),
-      padding: const EdgeInsets.all(24),
+      constraints: const BoxConstraints(maxWidth: 500),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.border),
         boxShadow: [
           BoxShadow(
             color: palette.isDark ? const Color(0x40000000) : const Color(0x0D0F172A),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -1464,47 +1117,50 @@ class _EmptyCanvasPrompt extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: palette.surfaceSubtle, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: palette.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(Icons.account_tree_outlined, color: palette.accent),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
-            'မိသားစုနှင့် အိမ်ထောင်စု ဆက်စပ်မှုပြဇယား',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'မှတ်ပုံတင်အမှတ်ဖြင့် နိုင်ငံသားတစ်ဦးကို ရှာဖွေပါ၊ အိမ်ထောင်စုတစ်ခုကို ဖွင့်၍ ဆက်နွှယ်မှုမျဉ်းများကို ကြည့်ရှုပါ သို့မဟုတ် AI ဖြင့်ရှာဖွေမည်မှတစ်ဆင့် မေးမြန်းပါ။',
+            'ဆက်စပ်မှုပြဇယား',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: palette.textMuted, height: 1.45),
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: palette.textPrimary,
+              height: 1.4,
+            ),
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: onTryNrc,
-                icon: const Icon(Icons.person_outline_rounded, size: 16),
-                label: const Text('မှတ်ပုံတင် ၁ ခု ထည့်မည်', style: TextStyle(fontSize: 12)),
-              ),
-              FilledButton.icon(
-                onPressed: onTryHousehold,
-                icon: const Icon(Icons.home_outlined, size: 16),
-                label: const Text('HH-101 ဖွင့်မည်', style: TextStyle(fontSize: 12)),
-              ),
-              OutlinedButton.icon(
-                onPressed: onTryAddPerson,
-                icon: const Icon(Icons.person_add_alt_1_outlined, size: 15),
-                label: const Text('နိုင်ငံသားအသစ်', style: TextStyle(fontSize: 12)),
-              ),
-              TextButton.icon(
-                onPressed: onTryAi,
-                icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                label: const Text('AI မေးမည်', style: TextStyle(fontSize: 12)),
-              ),
-            ],
+          const SizedBox(height: 8),
+          Text(
+            'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်ဖြင့် ရှာဖွေပါ',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.6, color: palette.textMuted, height: 1.45),
+          ),
+          const SizedBox(height: 20),
+          UnifiedRegistrySearch(
+            height: 42,
+            degreeOptions: const [1, 2, 3],
+            selectedDegree: controller.selectedDegree,
+            onDegreeChanged: controller.setSelectedDegree,
+            onHouseholdSelected: (hh) => controller.selectHouseholdForGraph(
+              hh.serialNumber,
+              summary: hh,
+            ),
+            onCitizenSelected: controller.selectCitizenForGraph,
+            onSubmitRaw: controller.searchUnified,
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: () => controller.setActiveSection(AppSection.aiChat),
+            icon: const Icon(Icons.auto_awesome_rounded, size: 15.5),
+            label: const Text(
+              'AI ဖြင့် ရှာဖွေမည်',
+              style: TextStyle(fontSize: 12.4, fontWeight: FontWeight.w700, height: 1.35),
+            ),
           ),
         ],
       ),

@@ -183,13 +183,26 @@ public class FastApiHttpAiClient implements AiClientPort {
         }
         for (String field : displayFields) {
             String norm = normalize(field);
-            if (norm.contains("profession") || norm.contains("occupation") || norm.contains("job")) {
+            if (norm.contains("profession") || norm.contains("occupation") || norm.contains("job")
+                    || norm.contains("အလုပ်အကိုင်")) {
                 return ViewMode.PROFESSION;
             }
-            if (norm.contains("origin_city") || norm.contains("origin") || norm.contains("hometown")) {
+            if (norm.contains("race") || norm.contains("ethnicity") || norm.contains("ethnic")
+                    || norm.contains("လူမျိုး")) {
+                return ViewMode.RACE;
+            }
+            if (norm.contains("nationality") || norm.contains("citizenship") || norm.contains("နိုင်ငံသား")) {
+                return ViewMode.NATIONALITY;
+            }
+            if (norm.contains("religion") || norm.contains("faith") || norm.contains("ဘာသာ")) {
+                return ViewMode.RELIGION;
+            }
+            if (norm.contains("origin_city") || norm.contains("origin") || norm.contains("hometown")
+                    || norm.contains("မူလ") || norm.contains("ဇာတိ")) {
                 return ViewMode.ORIGIN_CITY;
             }
-            if (norm.contains("city") || norm.contains("current_city") || norm.contains("town") || norm.contains("location")) {
+            if (norm.equals("city") || norm.contains("current_city") || norm.contains("town")
+                    || norm.contains("location") || norm.contains("မြို့")) {
                 return ViewMode.CITY;
             }
         }
@@ -236,7 +249,7 @@ public class FastApiHttpAiClient implements AiClientPort {
                     fallback.targetRef(),
                     fallback.riskScore(),
                     fallback.severity(),
-                    fallback.summary() + " (FastAPI unreachable — degraded fallback active.)",
+                    fallback.summary() + " (FastAPI AI ဝန်ဆောင်မှုသို့ မချိတ်ဆက်နိုင်သဖြင့် စည်းမျဉ်းအခြေခံ စစ်ဆေးမှုကို အသုံးပြုထားပါသည်။)",
                     fallback.findings(),
                     AiStatus.DEGRADED,
                     fallback.checkedNodeCount(),

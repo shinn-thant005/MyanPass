@@ -6,7 +6,7 @@ import '../models/enums.dart';
 import '../models/graph_models.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import 'entity_forms.dart';
+import 'export_household_menu.dart';
 
 class InspectorPanel extends StatefulWidget {
   const InspectorPanel({super.key});
@@ -70,25 +70,10 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                   ),
                 ),
                 const Spacer(),
-                if (controller.selectedNode != null) ...[
-                  IconButton(
-                    tooltip: 'အခြားသူနှင့် ချိတ်ဆက်မည်',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.link_rounded, size: 18, color: palette.accentTeal),
-                    onPressed: () => showManualLinkPickerDialog(context, source: controller.selectedNode!),
-                  ),
-                  IconButton(
-                    tooltip: 'ပုံစံ ၆၆/၆ မှတ်တမ်း ပြင်ဆင်မည်',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.edit_outlined, size: 17, color: palette.accent),
-                    onPressed: () => showPersonFormDialog(context, editing: controller.selectedNode!),
-                  ),
-                ] else if (controller.selectedHousehold != null)
-                  IconButton(
-                    tooltip: 'အိမ်ထောင်စု ခေါင်းစဉ် ပြင်ဆင်မည်',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.edit_outlined, size: 17, color: palette.accent),
-                    onPressed: () => showHouseholdFormDialog(context, editing: controller.selectedHousehold!),
+                if (controller.selectedHousehold != null && controller.selectedNode == null)
+                  ExportHouseholdMenuButton(
+                    explicitHousehold: controller.selectedHousehold,
+                    compactIconOnly: true,
                   ),
                 IconButton(
                   tooltip: 'အသေးစိတ်အကွက် ပိတ်မည်',
@@ -199,10 +184,9 @@ class _Form66DetailsTab extends StatelessWidget {
                     ],
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () => showHouseholdFormDialog(context, editing: selectedHh),
-                  icon: const Icon(Icons.edit_outlined, size: 15),
-                  label: const Text('ပြင်ဆင်မည်', style: TextStyle(fontSize: 12)),
+                ExportHouseholdMenuButton(
+                  explicitHousehold: selectedHh,
+                  compactIconOnly: false,
                 ),
               ],
             ),
@@ -210,16 +194,26 @@ class _Form66DetailsTab extends StatelessWidget {
           const SizedBox(height: 16),
           const _SectionHeader(title: 'အိမ်ထောင်စု ခေါင်းစဉ်အချက်အလက် (ပုံစံ ၆၆/၆)', icon: Icons.fact_check_outlined),
           _CopyableFieldRow(label: 'အမှတ်စဉ်', value: selectedHh.serialNumber ?? 'မသတ်မှတ်ရသေး'),
-          _FieldRow(label: 'သကဆ အကွက်', value: selectedHh.thaKaSaBlock),
-          _FieldRow(label: 'လဝ စာရွက်အမှတ်', value: selectedHh.laWaSheetNo),
-          _FieldRow(label: 'စာရင်းသွင်းရက်', value: selectedHh.dateOfEntry),
-          _FieldRow(label: 'လိပ်စာ', value: selectedHh.formattedAddress),
+          _FieldRow(label: 'ပုံစံအမျိုးအစား', value: selectedHh.formEdition),
+          _FieldRow(label: 'သ.က.စ အကွက်အမှတ်', value: selectedHh.thaKaSaBlock),
+          _FieldRow(label: 'လဝက စာရွက်အမှတ်', value: selectedHh.laWaSheetNo),
+          _FieldRow(label: 'စလ / မှတ်တမ်းအမှတ်', value: selectedHh.formSlipNo),
+          _FieldRow(label: 'ဖွင့်လှစ်သည့်ရက်', value: selectedHh.dateOfEntry),
+          _FieldRow(label: 'လိပ်စာအပြည့်အစုံ', value: selectedHh.formattedAddress),
+          if (selectedHh.buildingNo != null && selectedHh.buildingNo!.isNotEmpty)
+            _FieldRow(label: 'လူနေအဆောက်အအုံ', value: selectedHh.buildingNo),
+          if (selectedHh.floorNo != null || selectedHh.roomNo != null)
+            _FieldRow(label: 'အလွှာ / အခန်းအမှတ်', value: '${selectedHh.floorNo ?? '—'} / ${selectedHh.roomNo ?? '—'}'),
+          if (selectedHh.villageTract != null || selectedHh.village != null)
+            _FieldRow(label: 'ကျေးရွာအုပ်စု / ရွာ', value: '${selectedHh.villageTract ?? '—'} / ${selectedHh.village ?? '—'}'),
           _FieldRow(label: 'ရဲစခန်း', value: selectedHh.policeStation),
           _FieldRow(
             label: 'ဖော်ပြထားသော လူဦးရေ',
             value: 'ကျား: ${selectedHh.totalMaleReported ?? '—'}  |  မ: ${selectedHh.totalFemaleReported ?? '—'}',
           ),
           _FieldRow(label: 'နောက်ဆုံးစစ်ဆေးရက်', value: selectedHh.lastInspectedDate),
+          _FieldRow(label: 'မြို့နယ်ဦးစီးမှူး', value: selectedHh.officerTitle),
+          _FieldRow(label: 'လက်မှတ်ထိုးရက်', value: selectedHh.officerSignedDate),
         ],
       );
     }
@@ -229,7 +223,7 @@ class _Form66DetailsTab extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'ပုံစံ ၆၆/၆ အသေးစိတ်ကြည့်ရှုရန်နှင့် ပြင်ဆင်ရန် နိုင်ငံသားကတ် သို့မဟုတ် အိမ်ထောင်စုဘောင်ခေါင်းစဉ်ကို နှိပ်ပါ။',
+            'ပုံစံ ၆၆/၆ အသေးစိတ်ကြည့်ရှုရန် နိုင်ငံသားကတ် သို့မဟုတ် အိမ်ထောင်စုဘောင်ခေါင်းစဉ်ကို နှိပ်ပါ။',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: palette.textMuted),
           ),
@@ -310,30 +304,6 @@ class _Form66DetailsTab extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
-              // Minimal inline deceased toggle (hidden when alive; only marks "ကွယ်လွန်ပြီး")
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Transform.scale(
-                    scale: 0.82,
-                    alignment: Alignment.centerLeft,
-                    child: Switch(
-                      value: node.effectiveDeceased,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      onChanged: (target) {
-                        if (target != node.effectiveDeceased) {
-                          showVitalStatusDialog(context, member: node, targetDeceased: target);
-                        }
-                      },
-                    ),
-                  ),
-                  Text(
-                    'ကွယ်လွန်ပြီး',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.3),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
@@ -341,9 +311,10 @@ class _Form66DetailsTab extends StatelessWidget {
         const SizedBox(height: 16),
         const _SectionHeader(title: 'မှတ်ပုံတင်နှင့် e-ID အချက်အလက်', icon: Icons.badge_outlined),
         _CopyableFieldRow(label: 'မှတ်ပုံတင်အမှတ်', value: node.nrcNumber ?? 'မရှိသေး (ကလေး / မထုတ်ရသေး)'),
-        _FieldRow(label: 'မြို့နယ်ကုဒ်', value: node.nrcTownshipCode),
+        _FieldRow(label: 'မြို့နယ်သင်္ကေတ (၁၁)', value: node.nrcTownshipCode),
         _FieldRow(label: 'နိုင်ငံသား သင်္ကေတ', value: node.nrcSymbol),
-        _FieldRow(label: 'မှတ်ပုံတင် အမှတ်စဉ်', value: node.nrcSerial),
+        _FieldRow(label: 'မှတ်ပုံတင် အမှတ်စဉ် (၁၂)', value: node.nrcSerial),
+        _FieldRow(label: 'နိုင်ငံခြားသား FRC (၁၃)', value: node.nrcForeignerNo),
         _CopyableFieldRow(label: 'e-ID UID', value: node.uidNumber ?? '—'),
 
         const SizedBox(height: 16),
@@ -387,38 +358,32 @@ class _Form66DetailsTab extends StatelessWidget {
           rawName: null,
           linkedMember: controller.findNodeById(node.spouseId),
           onJump: (id) => controller.selectNodeById(id, center: true),
-          trailingAction: node.spouseId != null
-              ? TextButton.icon(
-                  onPressed: () => showDivorceConfirmDialog(
-                    context,
-                    member: node,
-                    spouse: controller.findNodeById(node.spouseId),
-                  ),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: palette.lineDivorced,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  ),
-                  icon: const Icon(Icons.heart_broken_outlined, size: 14),
-                  label: const Text('ကွာရှင်းပြီး မှတ်သားမည်', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                )
-              : null,
         ),
 
         if (hh != null) ...[
           const SizedBox(height: 16),
           const _SectionHeader(title: 'အိမ်ထောင်စု ခေါင်းစဉ်အချက်အလက် (ပုံစံ ၆၆/၆)', icon: Icons.home_work_outlined),
           _CopyableFieldRow(label: 'အမှတ်စဉ်', value: hh.serialNumber ?? 'မသတ်မှတ်ရသေး'),
-          _FieldRow(label: 'သကဆ အကွက်', value: hh.thaKaSaBlock),
-          _FieldRow(label: 'လဝ စာရွက်အမှတ်', value: hh.laWaSheetNo),
-          _FieldRow(label: 'စာရင်းသွင်းရက်', value: hh.dateOfEntry),
+          _FieldRow(label: 'ပုံစံအမျိုးအစား', value: hh.formEdition),
+          _FieldRow(label: 'သ.က.စ အကွက်အမှတ်', value: hh.thaKaSaBlock),
+          _FieldRow(label: 'လဝက စာရွက်အမှတ်', value: hh.laWaSheetNo),
+          _FieldRow(label: 'စလ / မှတ်တမ်းအမှတ်', value: hh.formSlipNo),
+          _FieldRow(label: 'ဖွင့်လှစ်သည့်ရက်', value: hh.dateOfEntry),
           _FieldRow(label: 'လိပ်စာ', value: hh.formattedAddress),
+          if (hh.buildingNo != null && hh.buildingNo!.isNotEmpty)
+            _FieldRow(label: 'လူနေအဆောက်အအုံ', value: hh.buildingNo),
+          if (hh.floorNo != null || hh.roomNo != null)
+            _FieldRow(label: 'အလွှာ / အခန်းအမှတ်', value: '${hh.floorNo ?? '—'} / ${hh.roomNo ?? '—'}'),
+          if (hh.villageTract != null || hh.village != null)
+            _FieldRow(label: 'ကျေးရွာအုပ်စု / ရွာ', value: '${hh.villageTract ?? '—'} / ${hh.village ?? '—'}'),
           _FieldRow(label: 'ရဲစခန်း', value: hh.policeStation),
           _FieldRow(
             label: 'ဖော်ပြထားသော လူဦးရေ',
             value: 'ကျား: ${hh.totalMaleReported ?? '—'}  |  မ: ${hh.totalFemaleReported ?? '—'}',
           ),
           _FieldRow(label: 'နောက်ဆုံးစစ်ဆေးရက်', value: hh.lastInspectedDate),
+          _FieldRow(label: 'မြို့နယ်ဦးစီးမှူး', value: hh.officerTitle),
+          _FieldRow(label: 'လက်မှတ်ထိုးရက်', value: hh.officerSignedDate),
         ],
 
         const SizedBox(height: 12),
@@ -550,15 +515,19 @@ class _CrossCheckTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  report.findings.isEmpty
-                      ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-                      : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်',
-                  style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
+                  (report.summary != null &&
+                          report.summary!.trim().isNotEmpty &&
+                          RegExp(r'[\u1000-\u109F]').hasMatch(report.summary!))
+                      ? report.summary!.trim()
+                      : (report.findings.isEmpty
+                          ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+                          : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်'),
+                  style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textPrimary),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု',
-                  style: TextStyle(fontSize: 11, color: palette.textSecondary, height: 1.3),
+                  'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု · ${report.aiStatus.badgeLabel}',
+                  style: TextStyle(fontSize: 11, color: palette.textSecondary, height: 1.35),
                 ),
               ],
             ),
@@ -641,6 +610,7 @@ class _FindingCard extends StatelessWidget {
                   finding.title,
                   style: TextStyle(
                     fontSize: 13,
+                    height: 1.4,
                     fontWeight: FontWeight.w700,
                     color: palette.textPrimary,
                   ),
@@ -651,7 +621,7 @@ class _FindingCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             finding.description,
-            style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.35),
+            style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.4),
           ),
           if (finding.expectedValue != null || finding.actualValue != null) ...[
             const SizedBox(height: 8),
@@ -695,7 +665,12 @@ class _FindingCard extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.person_search_outlined, size: 14),
                     label: Text(
-                      findNodeById(id)?.fullNameEn ?? 'နိုင်ငံသား #$id',
+                      () {
+                        final node = findNodeById(id);
+                        if (node == null) return 'နိုင်ငံသား #$id';
+                        final mm = node.fullNameMm?.trim();
+                        return (mm != null && mm.isNotEmpty) ? mm : node.fullNameEn;
+                      }(),
                       style: const TextStyle(fontSize: 11),
                     ),
                     visualDensity: VisualDensity.compact,
@@ -837,14 +812,12 @@ class _LinkedMemberRow extends StatelessWidget {
     required this.rawName,
     required this.linkedMember,
     required this.onJump,
-    this.trailingAction,
   });
 
   final String label;
   final String? rawName;
   final MemberNode? linkedMember;
   final ValueChanged<int> onJump;
-  final Widget? trailingAction;
 
   @override
   Widget build(BuildContext context) {
@@ -882,7 +855,6 @@ class _LinkedMemberRow extends StatelessWidget {
                   )
                 else if (rawName == null || rawName!.isEmpty)
                   Text('—', style: TextStyle(fontSize: 12.5, color: palette.textMuted)),
-                if (trailingAction != null) trailingAction!,
               ],
             ),
           ),

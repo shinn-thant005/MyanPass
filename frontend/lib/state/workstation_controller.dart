@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../models/enums.dart';
@@ -36,14 +38,14 @@ class WorkstationController extends ChangeNotifier {
   bool isInitializing = false;
   bool isLoadingGraph = false;
   bool isRunningCrossCheck = false;
-  bool isSaving = false;
+  bool isExporting = false;
   String? errorMessage;
   String? infoMessage;
 
   SystemStatus? systemStatus;
-  List<HouseholdSummary> households = const [];
 
   LookupType lookupType = LookupType.nrc;
+  int selectedDegree = 2;
   AiStatus aiStatus = AiStatus.localRuleEngine;
   ViewMode viewMode = ViewMode.standard;
   CanvasDisplayMode displayMode = CanvasDisplayMode.genogram;
@@ -207,14 +209,140 @@ class WorkstationController extends ChangeNotifier {
 
   String? get activeSerial => _activeSerial;
 
-  /// Selects a household from the Linkage Graph sub-toolbar picker
-  /// using the existing structured search path.
-  Future<void> selectHouseholdForGraph(String serialNumber, {HouseholdSummary? summary}) async {
+  void setSelectedDegree(int degree) {
+    final bounded = degree.clamp(1, 3);
+    if (selectedDegree == bounded) return;
+    selectedDegree = bounded;
+    notifyListeners();
+  }
+
+  /// Fetches a read-only single-household or single-citizen snapshot without
+  /// modifying the Linkage Graph canvas state (used by the Dashboard inspector).
+  Future<GraphResponse> fetchRegistrySnapshot({
+    String? nrc,
+    String? uid,
+    String? serialNumber,
+  }) {
+    return _api.getHouseholdTree(
+      nrc: nrc?.trim().isNotEmpty == true ? nrc!.trim() : null,
+      uid: uid?.trim().isNotEmpty == true ? uid!.trim() : null,
+      serialNumber: serialNumber?.trim().isNotEmpty == true ? serialNumber!.trim() : null,
+      degree: 0,
+      viewMode: ViewMode.standard,
+      includeHistory: false,
+    );
+  }
+
+  /// Parallel debounced server-side autocomplete across households & citizens.
+  Future<UnifiedSearchResults> searchRegistry(String query) async {
+    final q = query.trim();
+    final results = await Future.wait([
+      _api.searchHouseholds(query: q, page: 0, size: 10),
+      _api.lookupCitizens(q),
+    ]);
+    return UnifiedSearchResults(
+      households: (results[0] as PageResponse<HouseholdSummary>).content,
+      citizens: results[1] as List<MemberLookupItem>,
+    );
+  }
+
+  /// Selects a household from the Linkage Graph toolbar picker.
+  Future<void> selectHouseholdForGraph(
+    String serialNumber, {
+    HouseholdSummary? summary,
+    int? degree,
+  }) async {
     if (summary != null) {
       selectedGraphHousehold = summary;
     }
     lookupType = LookupType.serialNumber;
-    await searchStructured(serialNumber);
+    await _loadGraphByTarget(
+      serialNumber: serialNumber.trim(),
+      degree: degree ?? selectedDegree,
+    );
+  }
+
+  /// Selects a citizen autocomplete result onto the Linkage Graph.
+  Future<void> selectCitizenForGraph(MemberLookupItem item, {int? degree}) async {
+    final nrc = item.nrcNumber?.trim();
+    if (nrc != null && nrc.isNotEmpty) {
+      lookupType = LookupType.nrc;
+      await _loadGraphByTarget(
+        nrc: nrc.replaceAll(RegExp(r'\s+'), ''),
+        degree: degree ?? selectedDegree,
+      );
+      return;
+    }
+    final serial = item.serialNumber?.trim();
+    if (serial != null && serial.isNotEmpty) {
+      lookupType = LookupType.serialNumber;
+      await _loadGraphByTarget(
+        serialNumber: serial,
+        degree: degree ?? selectedDegree,
+      );
+      return;
+    }
+    errorMessage = 'ဤနိုင်ငံသားအတွက် မှတ်ပုံတင် သို့မဟုတ် အိမ်ထောင်စုအမှတ်စဉ် မရှိသေးပါ။';
+    notifyListeners();
+  }
+
+  /// Unified search submission: auto-detects e-ID UID, NRC, household serial, or name.
+  Future<void> searchUnified(String rawInput, {int? degree}) async {
+    final value = rawInput.trim();
+    if (value.isEmpty) {
+      errorMessage = 'အိမ်ထောင်စုအမှတ်စဉ်၊ မှတ်ပုံတင်၊ UID သို့မဟုတ် အမည် ထည့်သွင်းရှာဖွေပါ။';
+      notifyListeners();
+      return;
+    }
+    final effectiveDegree = degree ?? selectedDegree;
+    final kind = detectRegistryQueryKind(value);
+    switch (kind) {
+      case RegistryQueryKind.uid:
+        await _loadGraphByTarget(
+          uid: value.replaceAll(RegExp(r'\s+'), ''),
+          degree: effectiveDegree,
+        );
+        return;
+      case RegistryQueryKind.nrc:
+        lookupType = LookupType.nrc;
+        await _loadGraphByTarget(
+          nrc: value.replaceAll(RegExp(r'\s+'), ''),
+          degree: effectiveDegree,
+        );
+        return;
+      case RegistryQueryKind.serialNumber:
+        lookupType = LookupType.serialNumber;
+        await _loadGraphByTarget(
+          serialNumber: value,
+          degree: effectiveDegree,
+        );
+        return;
+      case RegistryQueryKind.text:
+        isLoadingGraph = true;
+        errorMessage = null;
+        notifyListeners();
+        try {
+          final results = await searchRegistry(value);
+          if (results.households.isNotEmpty) {
+            final first = results.households.first;
+            selectedGraphHousehold = first;
+            isLoadingGraph = false;
+            await selectHouseholdForGraph(first.serialNumber, summary: first, degree: effectiveDegree);
+            return;
+          }
+          if (results.citizens.isNotEmpty) {
+            isLoadingGraph = false;
+            await selectCitizenForGraph(results.citizens.first, degree: effectiveDegree);
+            return;
+          }
+          errorMessage = '"$value" နှင့် ကိုက်ညီသော မှတ်တမ်း မတွေ့ရှိပါ။';
+        } catch (e) {
+          errorMessage = e.toString();
+        } finally {
+          isLoadingGraph = false;
+          notifyListeners();
+        }
+    }
   }
 
   void clearSelectedGraphHousehold() {
@@ -281,12 +409,6 @@ class WorkstationController extends ChangeNotifier {
 
   // Collapsed parent branches (subtle '−' toggle when many relatives are open)
   final Set<int> _collapsedParentIds = {};
-
-  // Temporary live visual-link drag state (isolated for zero-stick rubber-band preview)
-  int? activeLinkSourceId;
-  Offset? activeLinkCursorPosition;
-  int? linkingHoveredTargetNodeId;
-  int? hoveredHouseholdFrameId;
 
   // Relationship & household history state (default OFF to keep canvas uncluttered)
   bool showHistory = false;
@@ -431,42 +553,6 @@ class WorkstationController extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateVitalStatus({
-    required int memberId,
-    required bool isDeceased,
-    String? dateOfDeath,
-    String? deathRemark,
-    bool clearDateOfDeath = false,
-  }) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updated = await _api.updateVitalStatus(
-        memberId: memberId,
-        isDeceased: isDeceased,
-        dateOfDeath: dateOfDeath,
-        deathRemark: deathRemark,
-        clearDateOfDeath: clearDateOfDeath,
-      );
-      _nodesById[updated.id] = updated;
-      if (selectedNode?.id == updated.id) {
-        selectedNode = updated;
-      }
-      infoMessage = isDeceased
-          ? '${updated.fullNameEn} အား ကွယ်လွန်သူအဖြစ် မှတ်သားပြီးပါပြီ။'
-          : '${updated.fullNameEn} အား အသက်ရှင်လျက် အခြေအနေသို့ ပြန်လည်ပြောင်းလဲပြီးပါပြီ။';
-      return true;
-    } catch (e) {
-      errorMessage = e.toString();
-      return false;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
   GraphResponse get currentGraphSnapshot {
     final householdIds = _nodesById.values.map((m) => m.householdId).whereType<int>().toSet();
     final rootRef = _activeSerial != null
@@ -540,28 +626,13 @@ class WorkstationController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final results = await Future.wait([
-        _api.getHealth(),
-        _api.listHouseholds(),
-      ]);
-      systemStatus = results[0] as SystemStatus;
-      households = results[1] as List<HouseholdSummary>;
+      systemStatus = await _api.getHealth();
       aiStatus = systemStatus!.defaultAiStatus;
     } catch (e) {
       errorMessage = e.toString();
     } finally {
       isInitializing = false;
       notifyListeners();
-    }
-  }
-
-  Future<void> refreshHouseholds() async {
-    try {
-      households = await _api.listHouseholds();
-      systemStatus = await _api.getHealth();
-      notifyListeners();
-    } catch (_) {
-      // Non-blocking background refresh
     }
   }
 
@@ -575,17 +646,13 @@ class WorkstationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Structured lookup: NRC drops 1 centered card; Household Serial drops all household members.
-  Future<void> searchStructured(String rawInput) async {
-    final value = rawInput.trim();
-    if (value.isEmpty) {
-      errorMessage = lookupType == LookupType.nrc
-          ? 'နိုင်ငံသား မှတ်ပုံတင်အမှတ် ထည့်သွင်းပါ (ဥပမာ - 12/TaMaNa(N)142856)။'
-          : 'အိမ်ထောင်စု အမှတ်စဉ် ထည့်သွင်းပါ (ဥပမာ - HH-101)။';
-      notifyListeners();
-      return;
-    }
-
+  Future<void> _loadGraphByTarget({
+    String? nrc,
+    String? uid,
+    String? serialNumber,
+    required int degree,
+  }) async {
+    final boundedDegree = degree.clamp(0, 3);
     isLoadingGraph = true;
     errorMessage = null;
     infoMessage = null;
@@ -600,32 +667,53 @@ class WorkstationController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final isNrc = lookupType == LookupType.nrc;
-      final normalized = isNrc ? value.replaceAll(' ', '') : value.toUpperCase();
       final fetched = await _api.getHouseholdTree(
-        nrc: isNrc ? normalized : null,
-        serialNumber: isNrc ? null : normalized,
-        degree: 0,
+        nrc: nrc,
+        uid: uid,
+        serialNumber: serialNumber,
+        degree: boundedDegree,
         viewMode: viewMode,
         includeHistory: showHistory,
       );
 
-      _activeNrc = isNrc ? normalized : null;
-      _activeUid = null;
-      _activeSerial = isNrc ? null : normalized;
-      _alwaysShowSingleHouseholdFrame = !isNrc;
+      _activeNrc = nrc;
+      _activeUid = uid;
+      _activeSerial = serialNumber;
+      _alwaysShowSingleHouseholdFrame = serialNumber != null || fetched.nodes.length > 1;
 
       _replaceCanvasWith(fetched.nodes, fetched.edges);
       isDrawerOpen = false;
-      infoMessage = isNrc
-          ? 'နိုင်ငံသား ၁ ဦးကို ဇယားပေါ် ထည့်သွင်းပြီးပါပြီ။ အသေးစိတ်ကြည့်ရန်/ပြင်ဆင်ရန် နှိပ်ပါ သို့မဟုတ် အစက်လေးမှ ဆွဲ၍ ချိတ်ဆက်ပါ။'
-          : '$normalized အတွက် အိမ်ထောင်စုဝင် ${fetched.nodes.length} ဦး ဖွင့်ပြီးပါပြီ။';
+      if (serialNumber != null && serialNumber.isNotEmpty) {
+        infoMessage = '$serialNumber အတွက် ဆက်စပ်မှုအဆင့် $boundedDegree° — အိမ်ထောင်စုဝင် ${fetched.nodes.length} ဦး ပြသထားပါသည်။';
+      } else {
+        final label = nrc ?? uid ?? '';
+        infoMessage = '$label အတွက် ဆက်စပ်မှုအဆင့် $boundedDegree° — နိုင်ငံသား ${fetched.nodes.length} ဦး ပြသထားပါသည်။';
+      }
     } catch (e) {
       errorMessage = e.toString();
     } finally {
       isLoadingGraph = false;
       notifyListeners();
     }
+  }
+
+  /// Structured lookup kept for programmatic callers (delegates to unified loader).
+  Future<void> searchStructured(String rawInput) async {
+    final value = rawInput.trim();
+    if (value.isEmpty) {
+      errorMessage = lookupType == LookupType.nrc
+          ? 'နိုင်ငံသား မှတ်ပုံတင်အမှတ် ထည့်သွင်းပါ (ဥပမာ - 12/TaMaNa(N)142856)။'
+          : 'အိမ်ထောင်စု အမှတ်စဉ် ထည့်သွင်းပါ (ဥပမာ - တမန-၀၁၄၈၂၅)။';
+      notifyListeners();
+      return;
+    }
+    final isNrc = lookupType == LookupType.nrc;
+    final normalized = isNrc ? value.replaceAll(' ', '') : value;
+    await _loadGraphByTarget(
+      nrc: isNrc ? normalized : null,
+      serialNumber: isNrc ? null : normalized,
+      degree: 0,
+    );
   }
 
   /// Natural language lookup: strictly routed to POST /api/v1/query/nl (AiClientPort).
@@ -696,354 +784,7 @@ class WorkstationController extends ChangeNotifier {
     }
   }
 
-  // ==================== DATA ENTRY & EDITING ====================
-
-  Future<MemberNode?> createMember(
-    Map<String, dynamic> payload, {
-    bool dropOntoCanvas = true,
-  }) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final created = await _api.createMember(payload);
-      if (dropOntoCanvas) {
-        _dropNodesOntoCanvas([created]);
-        selectedNode = created;
-        selectedHousehold = null;
-        selectedEdge = null;
-        isDrawerOpen = true;
-        activeDrawerTab = 0;
-      }
-      infoMessage = '${created.fullNameEn}${created.nrcNumber == null ? ' (မှတ်ပုံတင်မရှိသေး)' : ''} အား ဖန်တီးပြီးပါပြီ။';
-      await refreshHouseholds();
-      return created;
-    } catch (e) {
-      errorMessage = e.toString();
-      return null;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<MemberNode?> updateMember(int memberId, Map<String, dynamic> payload) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updated = await _api.updateMember(memberId, payload);
-      _nodesById[updated.id] = updated;
-      if (selectedNode?.id == updated.id) {
-        selectedNode = updated;
-      }
-      _rebuildEdges();
-      infoMessage = '${updated.fullNameEn} အား ပြင်ဆင်ပြီးပါပြီ။';
-      await refreshHouseholds();
-      return updated;
-    } catch (e) {
-      errorMessage = e.toString();
-      return null;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<HouseholdCreatedResponse?> createHousehold(
-    Map<String, dynamic> payload, {
-    bool dropOntoCanvas = true,
-  }) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final created = await _api.createHousehold(payload);
-      if (dropOntoCanvas) {
-        _alwaysShowSingleHouseholdFrame = true;
-        if (created.members.isEmpty) {
-          final origin = _findOpenHouseholdOrigin();
-          _emptyHouseholds[created.household.id] = created.household;
-          _emptyHouseholdPositions[created.household.id] = origin;
-          lastCenterTarget = Offset(
-            origin.dx + (TreeLayoutMetrics.nodeWidth + 44) / 2,
-            origin.dy + (TreeLayoutMetrics.nodeHeight + 64) / 2,
-          );
-          centerRequestId++;
-        } else {
-          _emptyHouseholds.remove(created.household.id);
-          _emptyHouseholdPositions.remove(created.household.id);
-          _dropNodesOntoCanvas(created.members);
-        }
-        selectedHousehold = created.household;
-        selectedNode = null;
-        selectedEdge = null;
-        isDrawerOpen = true;
-        activeDrawerTab = 0;
-      }
-      final label = created.household.serialNumber ?? 'HH#${created.household.id}';
-      infoMessage = 'အိမ်ထောင်စု $label (အိမ်ထောင်စုဝင် ${created.members.length} ဦး) ဖန်တီးပြီးပါပြီ။';
-      await refreshHouseholds();
-      return created;
-    } catch (e) {
-      errorMessage = e.toString();
-      return null;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<HouseholdHeader?> updateHousehold(int householdId, Map<String, dynamic> payload) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updated = await _api.updateHousehold(householdId, payload);
-      // Reflect updated household header across all visible member nodes in that household.
-      for (final entry in _nodesById.entries.toList()) {
-        final node = entry.value;
-        if (node.householdId == householdId) {
-          _nodesById[entry.key] = _copyNodeWithHousehold(node, updated);
-          if (selectedNode?.id == node.id) {
-            selectedNode = _nodesById[entry.key];
-          }
-        }
-      }
-      if (_emptyHouseholds.containsKey(householdId)) {
-        _emptyHouseholds[householdId] = updated;
-      }
-      selectedHousehold = updated;
-      infoMessage = 'အိမ်ထောင်စု ${updated.serialNumber ?? 'HH#$householdId'} အား ပြင်ဆင်ပြီးပါပြီ။';
-      await refreshHouseholds();
-      return updated;
-    } catch (e) {
-      errorMessage = e.toString();
-      return null;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  // ==================== VISUAL LINKING & MOVING ====================
-
-  void startLinking(int sourceNodeId, Offset canvasCursorPos) {
-    activeLinkSourceId = sourceNodeId;
-    activeLinkCursorPosition = canvasCursorPos;
-    linkingHoveredTargetNodeId = null;
-    hoveredHouseholdFrameId = null;
-    selectedEdge = null;
-    notifyListeners();
-  }
-
-  void updateLinkingCursor(Offset canvasCursorPos) {
-    if (activeLinkSourceId == null) return;
-    activeLinkCursorPosition = canvasCursorPos;
-    final srcNode = _nodesById[activeLinkSourceId!];
-    linkingHoveredTargetNodeId = _hitTestNode(canvasCursorPos, excludeId: activeLinkSourceId);
-    hoveredHouseholdFrameId = linkingHoveredTargetNodeId == null
-        ? _hitTestHouseholdFrame(canvasCursorPos, excludeHouseholdId: srcNode?.householdId)
-        : null;
-    notifyListeners();
-  }
-
-  void cancelLinking() {
-    if (activeLinkSourceId == null) return;
-    activeLinkSourceId = null;
-    activeLinkCursorPosition = null;
-    linkingHoveredTargetNodeId = null;
-    hoveredHouseholdFrameId = null;
-    notifyListeners();
-  }
-
-  Future<bool> linkRelation({
-    required int sourceMemberId,
-    required int targetMemberId,
-    required RelationType relationType,
-  }) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updatedTarget = await _api.linkRelation(
-        sourceMemberId: sourceMemberId,
-        targetMemberId: targetMemberId,
-        relationType: relationType,
-      );
-      _nodesById[updatedTarget.id] = updatedTarget;
-      if (relationType == RelationType.spouse && _nodesById.containsKey(sourceMemberId)) {
-        final src = _nodesById[sourceMemberId]!;
-        _nodesById[sourceMemberId] = _copyNodeWithLinks(src, spouseId: updatedTarget.id);
-      }
-      if (selectedNode?.id == updatedTarget.id) {
-        selectedNode = updatedTarget;
-      }
-      _exhaustedDirections.remove(sourceMemberId);
-      _exhaustedDirections.remove(targetMemberId);
-      _rebuildEdges();
-      final srcName = _nodesById[sourceMemberId]?.fullNameEn ?? '#$sourceMemberId';
-      infoMessage = '$srcName အား ${updatedTarget.fullNameEn} ၏ ${relationType.label} အဖြစ် ချိတ်ဆက်ပြီးပါပြီ။';
-      return true;
-    } catch (e) {
-      errorMessage = e.toString();
-      return false;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> unlinkEdge(GraphEdge edge) async {
-    final (memberId, relType) = switch (edge.edgeType) {
-      EdgeType.fatherOf => (edge.targetId, RelationType.father),
-      EdgeType.motherOf => (edge.targetId, RelationType.mother),
-      EdgeType.spouseOf => (edge.targetId, RelationType.spouse),
-      _ => (null, null),
-    };
-    if (memberId == null || relType == null) {
-      errorMessage = 'ဖခင်၊ မိခင်နှင့် အိမ်ထောင်ဖက် ချိတ်ဆက်မှုများကိုသာ ဖြုတ်သိမ်းနိုင်ပါသည်။';
-      notifyListeners();
-      return false;
-    }
-
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updated = await _api.unlinkRelation(memberId: memberId, relationType: relType);
-      _nodesById[updated.id] = updated;
-      if (relType == RelationType.spouse && _nodesById.containsKey(edge.sourceId)) {
-        final src = _nodesById[edge.sourceId]!;
-        if (src.spouseId == memberId) {
-          _nodesById[src.id] = _copyNodeWithLinks(src, clearSpouse: true);
-        }
-      }
-      if (selectedNode?.id == updated.id) {
-        selectedNode = updated;
-      }
-      selectedEdge = null;
-      _exhaustedDirections.remove(edge.sourceId);
-      _exhaustedDirections.remove(edge.targetId);
-      _rebuildEdges();
-      infoMessage = '${relType.label} ချိတ်ဆက်မှုကို ဖြုတ်သိမ်းပြီးပါပြီ။';
-      return true;
-    } catch (e) {
-      errorMessage = e.toString();
-      return false;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> moveMemberToHousehold({
-    required int memberId,
-    required int targetHouseholdId,
-    required String relationshipToHead,
-    String? reason,
-  }) async {
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final previousHh = _nodesById[memberId]?.household;
-      final updated = await _api.moveHousehold(
-        memberId: memberId,
-        targetHouseholdId: targetHouseholdId,
-        relationshipToHead: relationshipToHead,
-        reason: reason,
-      );
-      _nodesById[updated.id] = updated;
-      _emptyHouseholds.remove(targetHouseholdId);
-      _emptyHouseholdPositions.remove(targetHouseholdId);
-      _alwaysShowSingleHouseholdFrame = true;
-
-      if (previousHh != null && previousHh.id != targetHouseholdId && displayMode == CanvasDisplayMode.cards) {
-        final stillHasMember = _nodesById.values.any((n) => n.householdId == previousHh.id);
-        if (!stillHasMember && showHistory) {
-          final prevPos = _nodePositions[memberId] ?? _findOpenHouseholdOrigin();
-          _emptyHouseholds[previousHh.id] = previousHh;
-          _emptyHouseholdPositions[previousHh.id] = prevPos;
-        }
-      }
-
-      final snapPos = _computeSnapPositionInsideHousehold(targetHouseholdId, excludeId: memberId);
-      if (snapPos != null) {
-        _nodePositions[memberId] = snapPos;
-      }
-
-      if (selectedNode?.id == memberId) {
-        selectedNode = updated;
-        await loadHistoryForNode(memberId);
-      }
-      _rebuildEdges();
-      if (showHistory) {
-        await _fetchHistoryForCanvasNodes();
-      }
-      infoMessage = '${updated.fullNameEn} အား ${updated.serialNumber ?? 'HH#$targetHouseholdId'} သို့ ${updated.relationshipToHead} အဖြစ် ပြောင်းရွှေ့ပြီးပါပြီ။';
-      await refreshHouseholds();
-      return true;
-    } catch (e) {
-      errorMessage = e.toString();
-      return false;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> divorceCurrentSpouse({
-    required int memberId,
-    String? endDate,
-    String? reason,
-  }) async {
-    final formerSpouseId = _nodesById[memberId]?.spouseId;
-    isSaving = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final updated = await _api.divorceCitizen(
-        memberId: memberId,
-        endDate: endDate,
-        reason: reason,
-      );
-      _nodesById[updated.id] = updated;
-      if (formerSpouseId != null && _nodesById.containsKey(formerSpouseId)) {
-        final ex = _nodesById[formerSpouseId]!;
-        if (ex.spouseId == memberId) {
-          _nodesById[formerSpouseId] = _copyNodeWithLinks(ex, clearSpouse: true);
-        }
-      }
-      if (selectedNode?.id == memberId) {
-        selectedNode = updated;
-      }
-      _exhaustedDirections.remove(memberId);
-      if (formerSpouseId != null) _exhaustedDirections.remove(formerSpouseId);
-      selectedEdge = null;
-      _rebuildEdges();
-      await loadHistoryForNode(memberId);
-      if (showHistory) {
-        await _fetchHistoryForCanvasNodes();
-      }
-      infoMessage = 'ကွာရှင်းပြီးအဖြစ် မှတ်သားပြီးပါပြီ။ သားသမီးများနှင့် မိဘချိတ်ဆက်မှုများ မပျက်စီးဘဲ ဆက်လက်တည်ရှိနေပါသည်။';
-      return true;
-    } catch (e) {
-      errorMessage = e.toString();
-      return false;
-    } finally {
-      isSaving = false;
-      notifyListeners();
-    }
-  }
+  // ==================== HISTORY (READ-ONLY) ====================
 
   Future<void> toggleShowHistory(bool enabled) async {
     if (showHistory == enabled) return;
@@ -1161,15 +902,9 @@ class WorkstationController extends ChangeNotifier {
           final hhId = edge.targetId;
           final hasVisibleNode = _nodesById.values.any((n) => n.householdId == hhId);
           if (!hasVisibleNode && !_emptyHouseholds.containsKey(hhId)) {
-            final summary = households.where((h) => h.id == hhId).toList();
-            final serial = summary.isNotEmpty ? summary.first.serialNumber : edge.label;
-            final township = summary.isNotEmpty ? summary.first.township : null;
-            final state = summary.isNotEmpty ? summary.first.stateDivision : null;
             _emptyHouseholds[hhId] = HouseholdHeader(
               id: hhId,
-              serialNumber: serial,
-              township: township,
-              stateDivision: state,
+              serialNumber: edge.label,
             );
             _emptyHouseholdPositions[hhId] = _findOpenHouseholdOrigin();
           }
@@ -1282,7 +1017,6 @@ class WorkstationController extends ChangeNotifier {
 
   void startDraggingNode(int nodeId) {
     draggingNodeId = nodeId;
-    hoveredHouseholdFrameId = null;
     notifyListeners();
   }
 
@@ -1293,35 +1027,14 @@ class WorkstationController extends ChangeNotifier {
         .clamp(24.0, TreeLayoutMetrics.canvasWidth - currentNodeWidth - 24.0);
     final nextY = (current.dy + delta.dy)
         .clamp(24.0, TreeLayoutMetrics.canvasHeight - currentNodeHeight - 24.0);
-    final nextPos = Offset(nextX, nextY);
-    _nodePositions[nodeId] = nextPos;
-
-    final node = _nodesById[nodeId];
-    final center = Offset(nextPos.dx + currentNodeWidth / 2, nextPos.dy + currentNodeHeight / 2);
-    hoveredHouseholdFrameId = _hitTestHouseholdFrame(center, excludeHouseholdId: node?.householdId);
+    _nodePositions[nodeId] = Offset(nextX, nextY);
     notifyListeners();
   }
 
-  /// Ends card drag and returns target household frame if dropped onto a different household.
-  HouseholdFrame? endDraggingNode() {
-    final id = draggingNodeId;
-    final targetHhId = hoveredHouseholdFrameId;
+  /// Ends visual card rearrangement drag (read-only: never modifies registry data).
+  void endDraggingNode() {
     draggingNodeId = null;
-    hoveredHouseholdFrameId = null;
-    HouseholdFrame? dropTarget;
-    if (id != null && targetHhId != null) {
-      final node = _nodesById[id];
-      if (node != null && node.householdId != targetHhId) {
-        for (final f in activeFrames) {
-          if (f.householdId == targetHhId) {
-            dropTarget = f;
-            break;
-          }
-        }
-      }
-    }
     notifyListeners();
-    return dropTarget;
   }
 
   void selectNode(MemberNode node, {bool openDrawer = true}) {
@@ -1493,10 +1206,6 @@ class WorkstationController extends ChangeNotifier {
     selectedHousehold = null;
     selectedEdge = null;
     draggingNodeId = null;
-    activeLinkSourceId = null;
-    activeLinkCursorPosition = null;
-    linkingHoveredTargetNodeId = null;
-    hoveredHouseholdFrameId = null;
     crossCheckReport = null;
     lastParsedIntent = null;
     aiBannerText = null;
@@ -1517,14 +1226,18 @@ class WorkstationController extends ChangeNotifier {
     bool openDrawer = true,
     String? overrideSerialNumber,
     String? overrideNrc,
+    String? overrideUid,
+    int degree = 2,
   }) async {
     final hasOverride = (overrideNrc != null && overrideNrc.trim().isNotEmpty) ||
+        (overrideUid != null && overrideUid.trim().isNotEmpty) ||
         (overrideSerialNumber != null && overrideSerialNumber.trim().isNotEmpty);
     final targetNrc = hasOverride ? overrideNrc?.trim() : (selectedNode?.nrcNumber ?? _activeNrc);
-    final targetUid = (hasOverride || targetNrc != null)
-        ? null
-        : (selectedNode?.uidNumber ?? _activeUid);
-    final targetSerial = (targetNrc == null && targetUid == null)
+    final targetUid = hasOverride
+        ? overrideUid?.trim()
+        : (targetNrc != null ? null : (selectedNode?.uidNumber ?? _activeUid));
+    final targetSerial = ((targetNrc == null || targetNrc.isEmpty) &&
+            (targetUid == null || targetUid.isEmpty))
         ? (hasOverride
             ? overrideSerialNumber?.trim()
             : (selectedNode?.serialNumber ?? selectedHousehold?.serialNumber ?? _activeSerial))
@@ -1551,7 +1264,7 @@ class WorkstationController extends ChangeNotifier {
         nrc: (targetNrc != null && targetNrc.isNotEmpty) ? targetNrc : null,
         uid: (targetUid != null && targetUid.isNotEmpty) ? targetUid : null,
         serialNumber: (targetSerial != null && targetSerial.isNotEmpty) ? targetSerial : null,
-        degree: 2,
+        degree: degree.clamp(1, 2),
         viewMode: viewMode,
       );
       crossCheckReport = report;
@@ -1582,25 +1295,7 @@ class WorkstationController extends ChangeNotifier {
 
   MemberNode? findNodeById(int? id) => id == null ? null : _nodesById[id];
 
-  int? hitTestNodeAt(Offset canvasPos, {int? excludeId}) => _hitTestNode(canvasPos, excludeId: excludeId);
-  int? hitTestFrameAt(Offset canvasPos, {int? excludeHouseholdId}) =>
-      _hitTestHouseholdFrame(canvasPos, excludeHouseholdId: excludeHouseholdId);
-
   // ==================== INTERNAL HELPERS ====================
-
-  int? _hitTestNode(Offset point, {int? excludeId}) {
-    final hidden = _computeHiddenDescendantIds();
-    for (final node in _nodesById.values) {
-      if (node.id == excludeId || hidden.contains(node.id)) continue;
-      final pos = _nodePositions[node.id];
-      if (pos == null) continue;
-      final rect = Rect.fromLTWH(pos.dx, pos.dy, currentNodeWidth, currentNodeHeight);
-      if (rect.inflate(8).contains(point)) {
-        return node.id;
-      }
-    }
-    return null;
-  }
 
   Set<int> _descendantsOf(int rootId) {
     final descendants = <int>{};
@@ -1625,16 +1320,6 @@ class WorkstationController extends ChangeNotifier {
     return hidden;
   }
 
-  int? _hitTestHouseholdFrame(Offset point, {int? excludeHouseholdId}) {
-    for (final frame in activeFrames) {
-      if (frame.householdId == excludeHouseholdId) continue;
-      if (frame.rect.contains(point)) {
-        return frame.householdId;
-      }
-    }
-    return null;
-  }
-
   Offset _findOpenHouseholdOrigin() {
     const base = Offset(
       TreeLayoutMetrics.canvasWidth / 2 - TreeLayoutMetrics.nodeWidth / 2,
@@ -1655,31 +1340,6 @@ class WorkstationController extends ChangeNotifier {
     return Offset(
       (maxX + 90).clamp(64.0, TreeLayoutMetrics.canvasWidth - 360),
       base.dy,
-    );
-  }
-
-  Offset? _computeSnapPositionInsideHousehold(int householdId, {required int excludeId}) {
-    final emptyOrigin = _emptyHouseholdPositions[householdId];
-    if (emptyOrigin != null) {
-      return emptyOrigin + const Offset(22, 42);
-    }
-    final peers = _nodesById.values
-        .where((n) => n.householdId == householdId && n.id != excludeId && _nodePositions.containsKey(n.id))
-        .toList();
-    if (peers.isEmpty) return null;
-
-    double maxRight = 0;
-    double avgY = 0;
-    for (final p in peers) {
-      final pos = _nodePositions[p.id]!;
-      if (pos.dx + TreeLayoutMetrics.nodeWidth > maxRight) {
-        maxRight = pos.dx + TreeLayoutMetrics.nodeWidth;
-      }
-      avgY += pos.dy;
-    }
-    return Offset(
-      (maxRight + 32).clamp(48.0, TreeLayoutMetrics.canvasWidth - TreeLayoutMetrics.nodeWidth - 48),
-      (avgY / peers.length).clamp(64.0, TreeLayoutMetrics.canvasHeight - TreeLayoutMetrics.nodeHeight - 48),
     );
   }
 
@@ -1859,95 +1519,71 @@ class WorkstationController extends ChangeNotifier {
     return Offset(sumX / _nodePositions.length, sumY / _nodePositions.length);
   }
 
-  MemberNode _copyNodeWithHousehold(MemberNode node, HouseholdHeader header) {
-    return MemberNode(
-      id: node.id,
-      householdId: header.id,
-      serialNumber: header.serialNumber,
-      srNo: node.srNo,
-      degree: node.degree,
-      primaryLabel: node.primaryLabel,
-      secondaryLabel: node.secondaryLabel,
-      fullNameMm: node.fullNameMm,
-      fullNameEn: node.fullNameEn,
-      aliases: node.aliases,
-      dobDay: node.dobDay,
-      dobMonth: node.dobMonth,
-      dobYear: node.dobYear,
-      dateOfBirth: node.dateOfBirth,
-      sex: node.sex,
-      fatherNameRaw: node.fatherNameRaw,
-      fatherId: node.fatherId,
-      motherNameRaw: node.motherNameRaw,
-      motherId: node.motherId,
-      spouseId: node.spouseId,
-      relationshipToHead: node.relationshipToHead,
-      occupation: node.occupation,
-      nrcTownshipCode: node.nrcTownshipCode,
-      nrcSymbol: node.nrcSymbol,
-      nrcSerial: node.nrcSerial,
-      nrcNumber: node.nrcNumber,
-      race: node.race,
-      nationality: node.nationality,
-      religion: node.religion,
-      remark: node.remark,
-      uidNumber: node.uidNumber,
-      currentCity: node.currentCity,
-      originCity: node.originCity,
-      recordStatus: node.recordStatus,
-      rawSourceJson: node.rawSourceJson,
-      household: header,
-      dateOfDeath: node.dateOfDeath,
-      deathRemark: node.deathRemark,
-      isDeceased: node.isDeceased,
-      age: node.age,
-      ageDisplay: node.ageDisplay,
-    );
+  /// Resolves the active single household targeted for export (PNG / PDF / Form 66/6 Excel).
+  /// Priority: explicitly selected household → selected citizen's household → active serial → sole household on canvas.
+  HouseholdHeader? resolveExportHousehold() {
+    if (selectedHousehold != null) return selectedHousehold;
+    if (selectedNode?.household != null) return selectedNode!.household;
+    if (_activeSerial != null && _activeSerial!.trim().isNotEmpty) {
+      final target = _activeSerial!.trim().toLowerCase();
+      for (final node in _nodesById.values) {
+        final h = node.household;
+        if (h != null && (h.serialNumber ?? '').trim().toLowerCase() == target) {
+          return h;
+        }
+      }
+      for (final h in _emptyHouseholds.values) {
+        if ((h.serialNumber ?? '').trim().toLowerCase() == target) {
+          return h;
+        }
+      }
+    }
+    final byId = <int, HouseholdHeader>{};
+    for (final node in _nodesById.values) {
+      if (node.household != null) byId[node.household!.id] = node.household!;
+    }
+    for (final h in _emptyHouseholds.values) {
+      byId[h.id] = h;
+    }
+    if (byId.isNotEmpty) {
+      return byId.values.first;
+    }
+    return null;
   }
 
-  MemberNode _copyNodeWithLinks(MemberNode node, {int? spouseId, bool clearSpouse = false}) {
-    return MemberNode(
-      id: node.id,
-      householdId: node.householdId,
-      serialNumber: node.serialNumber,
-      srNo: node.srNo,
-      degree: node.degree,
-      primaryLabel: node.primaryLabel,
-      secondaryLabel: node.secondaryLabel,
-      fullNameMm: node.fullNameMm,
-      fullNameEn: node.fullNameEn,
-      aliases: node.aliases,
-      dobDay: node.dobDay,
-      dobMonth: node.dobMonth,
-      dobYear: node.dobYear,
-      dateOfBirth: node.dateOfBirth,
-      sex: node.sex,
-      fatherNameRaw: node.fatherNameRaw,
-      fatherId: node.fatherId,
-      motherNameRaw: node.motherNameRaw,
-      motherId: node.motherId,
-      spouseId: clearSpouse ? null : (spouseId ?? node.spouseId),
-      relationshipToHead: node.relationshipToHead,
-      occupation: node.occupation,
-      nrcTownshipCode: node.nrcTownshipCode,
-      nrcSymbol: node.nrcSymbol,
-      nrcSerial: node.nrcSerial,
-      nrcNumber: node.nrcNumber,
-      race: node.race,
-      nationality: node.nationality,
-      religion: node.religion,
-      remark: node.remark,
-      uidNumber: node.uidNumber,
-      currentCity: node.currentCity,
-      originCity: node.originCity,
-      recordStatus: node.recordStatus,
-      rawSourceJson: node.rawSourceJson,
-      household: node.household,
-      dateOfDeath: node.dateOfDeath,
-      deathRemark: node.deathRemark,
-      isDeceased: node.isDeceased,
-      age: node.age,
-      ageDisplay: node.ageDisplay,
-    );
+  /// Returns all members currently loaded on canvas that belong to [householdId], sorted by srNo.
+  List<MemberNode> membersForHousehold(int householdId) {
+    final list = _nodesById.values
+        .where((m) => m.householdId == householdId)
+        .toList()
+      ..sort((a, b) => a.srNo.compareTo(b.srNo));
+    return list;
+  }
+
+  /// Downloads official 17-column Form 66/6 Excel bytes for one household.
+  Future<Uint8List?> fetchHouseholdExcelBytes(int householdId) async {
+    isExporting = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      return await _api.downloadHouseholdExcel(householdId);
+    } catch (e) {
+      errorMessage = e.toString();
+      return null;
+    } finally {
+      isExporting = false;
+      notifyListeners();
+    }
+  }
+
+  void setExporting(bool value, {String? info, String? error}) {
+    isExporting = value;
+    if (info != null) {
+      infoMessage = info;
+      errorMessage = null;
+    } else if (error != null) {
+      errorMessage = error;
+    }
+    notifyListeners();
   }
 }

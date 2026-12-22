@@ -1,6 +1,6 @@
 # MyanPass — Privacy-First Household Linkage & Family Tree Verification
 
-MyanPass is a privacy-first, local-AI prototype for **Myanmar Form 66/6 household linkage**, **multi-generation family-tree visualization**, and **automated cross-check anomaly detection**. It is designed to **complement Myanmar's existing e-ID system** — running strictly on local infrastructure so citizen records never leave the government network.
+MyanPass is a privacy-first, local-AI **read-only analytical, visualization, and verification layer** sitting on top of existing Myanmar **e-ID / Form 66/6** civil-registry records. It does **not** add, edit, delete, or mutate citizen or household records — keeping data integrity strictly governed by official e-ID approval workflows while running 100% on local infrastructure so citizen records never leave the government network.
 
 ---
 
@@ -11,10 +11,12 @@ MyanPass is a privacy-first, local-AI prototype for **Myanmar Form 66/6 househol
    - Displays total recorded households, total recorded citizens, and a breakdown across all **15 official Myanmar administrative divisions** (14 States/Regions + Naypyitaw Union Territory) using performant pure-Flutter split-flap counters.
 2. **Natural-Language AI Chat (`AI ဖြင့်ရှာဖွေမည်`)**
    - Burmese, English, and mixed-language query interface backed by local Ollama (`qwen3:8b` or a fine-tuned `myanpass-qwen3` model) via FastAPI, with automatic deterministic fallback when offline.
-   - Supports household serial lookups (e.g., `တမန-၀၁၄၈၂၅`, `12/TMN-004512`, `HH-101`), NRC lookups (`12/TaMaNa(N)142856`), attribute filtering (`profession`, `current_city`, `origin_city`, `sex`, `record_status`), and cross-check routing.
-3. **Interactive Multi-Generation Linkage Graph / Genogram (`ဆက်စပ်မှုပြဇယား`)**
-   - Parameterized PostgreSQL `WITH RECURSIVE` traversal (1–3 degrees) with `STANDARD`, `PROFESSION`, `CITY`, and `ORIGIN_CITY` projections.
-   - Clean civil-registry **Genogram** and **Cards** views with orthogonal couple U-brackets, shared sibling buses, vital status (`Alive` / `Deceased` with `X` marker and age-at-death), divorced spouse markers (`//`), previous household history, and interactive drag-to-link editing.
+   - Supports household serial lookups (e.g., `တမန-၀၁၄၈၂၅`, `12/TMN-004512`, `HH-101`), NRC lookups (`12/TaMaNa(N)142856`), attribute filtering (`profession`, `current_city`, `origin_city`, `race`, `nationality`, `religion`, `sex`, `record_status`), and cross-check routing.
+3. **Interactive Read-Only Linkage Graph / Genogram (`ဆက်စပ်မှုပြဇယား`)**
+   - Unified server-side debounced search across Household Serial, NRC, e-ID UID, and Burmese/English citizen names (no full-table dropdown loading).
+   - Parameterized PostgreSQL `WITH RECURSIVE` traversal (1–3 degrees) with grouped `ViewMode` dropdown supporting 7 modes: `STANDARD`, `PROFESSION`, `CITY`, `ORIGIN_CITY`, `RACE`, `NATIONALITY`, and `RELIGION`.
+   - Clean civil-registry **Genogram** and **Cards** views with orthogonal couple U-brackets, shared sibling buses, vital status (`Alive` / `Deceased` with `X` marker and age-at-death), divorced spouse markers (`//`), and previous household history.
+   - Single-household exports: clean diagram **PNG**, landscape A4 **PDF**, and official **17-column Form 66/6 Excel (`.xlsx`)**.
 4. **Automated Cross-Check & Verification History (`တိုက်ဆိုင်စစ်ဆေးမှု` / `စစ်ဆေးမှုမှတ်တမ်း`)**
    - Hybrid verification detecting honorific/spelling drift (`U` vs `Maung`), conflicting parent names across linked households, impossible parent-child age gaps (`< 14` years), posthumous birth anomalies, and cross-household duplicates.
    - Every run is persisted as an immutable snapshot in `verification_history` for fast paginated audit review.
@@ -29,7 +31,7 @@ Flutter Web / Desktop Workstation (http://localhost:3000)
         ▼
 Spring Boot 3.5 (Java 21)
   ├── Controller → Service → Repository (PostgreSQL WITH RECURSIVE CTE + GROUP BY)
-  ├── Flyway migrations (V1–V7: Burmese Form 66/6 schema, history, vital status, 6 HH / 28 citizens)
+  ├── Flyway migrations (V1–V8: 17-col official Form 66/6 schema, history, vital status, 6 HH / 28 citizens)
   └── AiClientPort  ◄── controlled by APP_AI_MODE=mock|http
         ├── MockRuleBasedAiClient   (deterministic Java rules & fallback)
         └── FastApiHttpAiClient     (45s timeout + auto DEGRADED fallback)
@@ -121,24 +123,20 @@ python -m http.server 3000 -d build/web
 | --- | --- | --- |
 | `GET` | `/api/v1/health` | Backend health, configured AI mode, and record counts |
 | `GET` | `/api/v1/dashboard/stats` | Lightweight national totals + 15-region household counts (`GROUP BY`) |
-| `GET` | `/api/v1/households/search?q=...&page=0&size=20` | Debounced searchable household summary picker |
+| `GET` | `/api/v1/households/search?q=...&page=0&size=20` | Debounced server-side household search (unified registry lookup) |
+| `GET` | `/api/v1/households/records` | Paginated read-only Form 66/6 household records browser |
+| `GET` | `/api/v1/households/{id}/export/excel` | Export one household as an official 17-column Form 66/6 `.xlsx` workbook |
 | `GET` | `/api/v1/households/tree?nrc=...&uid=...&serialNumber=...&degree=0..3&viewMode=STANDARD&includeHistory=false` | Parameterized PostgreSQL `WITH RECURSIVE` family-tree traversal |
 | `GET` | `/api/v1/citizens/{id}/relations?direction=UP\|DOWN\|LEFT\|RIGHT\|ALL&includeHistory=false` | Lightweight 1-hop directional branching |
-| `GET` | `/api/v1/citizens/lookup?q=...` | Autocomplete citizen search (NRC, Burmese/English name, household serial) |
-| `POST` | `/api/v1/households` | Create a Form 66/6 household |
-| `PUT` | `/api/v1/households/{id}` | Update household header details |
-| `POST` | `/api/v1/citizens` | Create a Form 66/6 citizen (`nrcNumber`, `uidNumber`, `householdId` optional) |
-| `PUT` | `/api/v1/citizens/{id}` | Update citizen Form 66/6 details |
-| `POST` | `/api/v1/citizens/link` | Link `FATHER`, `MOTHER`, or symmetric `SPOUSE` |
-| `DELETE` | `/api/v1/citizens/{id}/link?relationType=FATHER\|MOTHER\|SPOUSE` | Unlink relationship without deleting records |
-| `POST` | `/api/v1/citizens/{id}/move-household` | Reassign household and archive prior membership as `PREVIOUS` |
-| `POST` | `/api/v1/citizens/{id}/divorce` | Symmetrically mark divorced while preserving parent-child links |
+| `GET` | `/api/v1/citizens/lookup?q=...` | Autocomplete citizen search (NRC, Burmese/English name, UID, household serial) |
+| `GET` | `/api/v1/citizens/records` | Paginated read-only citizen records browser |
 | `GET` | `/api/v1/citizens/{id}/history` | Fetch previous households and former spouses for a citizen |
-| `PATCH` | `/api/v1/citizens/{id}/vital-status` | Update Alive / Deceased status with optional `dateOfDeath` & `deathRemark` |
 | `POST` | `/api/v1/query/nl` | Natural-language query via `AiClientPort` (returns graph, filters, optional cross-check) |
-| `POST` | `/api/v1/verify/cross-check` | Run 1–2 degree cross-check audit and persist snapshot to history |
+| `POST` | `/api/v1/verify/cross-check` | Run 1–2 degree cross-check audit and persist snapshot to `verification_history` |
 | `GET` | `/api/v1/verify/history?severity=...&q=...&from=...&to=...&page=0&size=20` | Paginated verification history list |
 | `GET` | `/api/v1/verify/history/{id}` | Detailed immutable snapshot of a past cross-check run |
+
+> **Read-Only Civil-Registry Policy:** All civil-registry write/edit/delete/link/move/divorce/vital-status endpoints have been removed. Only system audit writes (`audit_logs`) and verification snapshots (`verification_history`) are persisted.
 
 ### AI Service Endpoints (`ai-service/`, internal)
 

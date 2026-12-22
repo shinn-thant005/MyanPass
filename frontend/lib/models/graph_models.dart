@@ -94,6 +94,10 @@ class HouseholdHeader {
     this.totalMaleReported,
     this.totalFemaleReported,
     this.lastInspectedDate,
+    this.formEdition,
+    this.officerTitle,
+    this.officerSignedDate,
+    this.formSlipNo,
   });
 
   final int id;
@@ -116,17 +120,22 @@ class HouseholdHeader {
   final int? totalMaleReported;
   final int? totalFemaleReported;
   final String? lastInspectedDate;
+  final String? formEdition;
+  final String? officerTitle;
+  final String? officerSignedDate;
+  final String? formSlipNo;
 
   String get formattedAddress {
     final parts = <String>[
-      if (houseNo != null && houseNo!.isNotEmpty) 'အိမ်အမှတ် $houseNo',
-      if (buildingNo != null && buildingNo!.isNotEmpty) 'အဆောက်အဦ $buildingNo',
-      if (floorNo != null && floorNo!.isNotEmpty) 'အလွှာ $floorNo',
+      if (buildingNo != null && buildingNo!.isNotEmpty) buildingNo!,
+      if (floorNo != null && floorNo!.isNotEmpty) floorNo!,
       if (roomNo != null && roomNo!.isNotEmpty) 'အခန်း $roomNo',
+      if (houseNo != null && houseNo!.isNotEmpty) 'အိမ်အမှတ် $houseNo',
       if (street != null && street!.isNotEmpty) street!,
       if (ward != null && ward!.isNotEmpty) '$ward ရပ်ကွက်',
       if (village != null && village!.isNotEmpty) village!,
       if (villageTract != null && villageTract!.isNotEmpty) villageTract!,
+      if (town != null && town!.isNotEmpty && town != township) town!,
       if (township != null && township!.isNotEmpty) '$township မြို့နယ်',
       if (stateDivision != null && stateDivision!.isNotEmpty) stateDivision!,
     ];
@@ -155,6 +164,10 @@ class HouseholdHeader {
       totalMaleReported: (json['totalMaleReported'] as num?)?.toInt(),
       totalFemaleReported: (json['totalFemaleReported'] as num?)?.toInt(),
       lastInspectedDate: json['lastInspectedDate'] as String?,
+      formEdition: json['formEdition'] as String?,
+      officerTitle: json['officerTitle'] as String?,
+      officerSignedDate: json['officerSignedDate'] as String?,
+      formSlipNo: json['formSlipNo'] as String?,
     );
   }
 }
@@ -202,6 +215,7 @@ class MemberNode {
     this.isDeceased = false,
     this.age,
     this.ageDisplay,
+    this.nrcForeignerNo,
   });
 
   final int id;
@@ -245,6 +259,7 @@ class MemberNode {
   final bool isDeceased;
   final int? age;
   final String? ageDisplay;
+  final String? nrcForeignerNo;
 
   bool get effectiveDeceased => isDeceased || recordStatus == RecordStatus.deceased;
 
@@ -300,6 +315,18 @@ class MemberNode {
         return (originCity != null && originCity!.trim().isNotEmpty)
             ? originCity!.trim()
             : 'ဇာတိမြို့မဖော်ပြထား';
+      case ViewMode.race:
+        return (race != null && race!.trim().isNotEmpty)
+            ? race!.trim()
+            : 'လူမျိုးမဖော်ပြထား';
+      case ViewMode.nationality:
+        return (nationality != null && nationality!.trim().isNotEmpty)
+            ? nationality!.trim()
+            : 'နိုင်ငံသားမဖော်ပြထား';
+      case ViewMode.religion:
+        return (religion != null && religion!.trim().isNotEmpty)
+            ? religion!.trim()
+            : 'ဘာသာမဖော်ပြထား';
     }
   }
 
@@ -312,6 +339,9 @@ class MemberNode {
       case ViewMode.profession:
       case ViewMode.city:
       case ViewMode.originCity:
+      case ViewMode.race:
+      case ViewMode.nationality:
+      case ViewMode.religion:
         return (fullNameMm != null && fullNameMm!.trim().isNotEmpty)
             ? fullNameMm!.trim()
             : (fullNameEn.trim().isNotEmpty ? fullNameEn.trim() : relationshipToHead);
@@ -364,6 +394,7 @@ class MemberNode {
           (RecordStatus.fromWire(json['recordStatus'] as String?) == RecordStatus.deceased),
       age: (json['age'] as num?)?.toInt(),
       ageDisplay: json['ageDisplay'] as String?,
+      nrcForeignerNo: json['nrcForeignerNo'] as String?,
     );
   }
 }
@@ -707,24 +738,38 @@ class MemberLookupItem {
   }
 }
 
-class HouseholdCreatedResponse {
-  const HouseholdCreatedResponse({
-    required this.household,
-    required this.members,
+enum RegistryQueryKind { nrc, uid, serialNumber, text }
+
+RegistryQueryKind detectRegistryQueryKind(String rawInput) {
+  final value = rawInput.trim();
+  if (value.isEmpty) return RegistryQueryKind.text;
+  final compact = value.replaceAll(RegExp(r'\s+'), '');
+  final upper = compact.toUpperCase();
+  if (upper.startsWith('EID-') || upper.startsWith('UID-')) {
+    return RegistryQueryKind.uid;
+  }
+  if (compact.contains('/') && (compact.contains('(') || compact.contains(')'))) {
+    return RegistryQueryKind.nrc;
+  }
+  if (RegExp(r'^[0-9၀-၉]{1,2}/.+').hasMatch(compact)) {
+    return compact.contains('-') ? RegistryQueryKind.serialNumber : RegistryQueryKind.nrc;
+  }
+  if (compact.contains('-') && RegExp(r'[0-9၀-၉]').hasMatch(compact)) {
+    return RegistryQueryKind.serialNumber;
+  }
+  return RegistryQueryKind.text;
+}
+
+class UnifiedSearchResults {
+  const UnifiedSearchResults({
+    required this.households,
+    required this.citizens,
   });
 
-  final HouseholdHeader household;
-  final List<MemberNode> members;
+  final List<HouseholdSummary> households;
+  final List<MemberLookupItem> citizens;
 
-  factory HouseholdCreatedResponse.fromJson(Map<String, dynamic> json) {
-    return HouseholdCreatedResponse(
-      household: HouseholdHeader.fromJson(json['household'] as Map<String, dynamic>),
-      members: (json['members'] as List<dynamic>? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(MemberNode.fromJson)
-          .toList(),
-    );
-  }
+  bool get isEmpty => households.isEmpty && citizens.isEmpty;
 }
 
 class PreviousHouseholdItem {

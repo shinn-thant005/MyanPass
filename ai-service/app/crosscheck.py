@@ -19,30 +19,33 @@ _MIN_PARENT_AGE_GAP = 14
 _SEVERITY_WEIGHT = {"LOW": 6, "MEDIUM": 12, "HIGH": 24, "CRITICAL": 32}
 _SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 
-_CROSS_CHECK_SYSTEM_PROMPT = """You are a Myanmar civil-registry verification assistant inspecting a Form 66/6 household subgraph.
+_CROSS_CHECK_SYSTEM_PROMPT = """You are a Myanmar civil-registry verification assistant inspecting a Form 66/6 household subgraph for township immigration officers.
 Review the nodes and deterministic findings for:
 - Burmese/English romanization or honorific variations
 - Suspicious remarks or cross-household conflicts
 - Concise actionable recommendations for township officers
 
+IMPORTANT LANGUAGE REQUIREMENT:
+Write "summary", "extraFindings[].title", "extraFindings[].description", "extraFindings[].recommendation", and all values in "recommendationsByCode" strictly in natural, formal Burmese (မြန်မာဘာသာ). Prefer Burmese names (fullNameMm) over English names. Keep "code", "severity", and "fieldName" in their exact English schema values.
+
 Return ONLY valid JSON:
 {
-  "summary": "1-2 concise sentences summarizing risk and key anomalies",
+  "summary": "အန္တရာယ်အဆင့်နှင့် အဓိက ကွဲလွဲချက်များကို အကျဉ်းချုပ် မြန်မာဘာသာ စာကြောင်း ၁–၂ ကြောင်း",
   "extraFindings": [
     {
       "code": "LLM_NAME_OR_REMARK_CHECK",
       "severity": "LOW" | "MEDIUM" | "HIGH",
-      "title": "short title",
-      "description": "specific observation referencing names/HH serials",
+      "title": "မြန်မာဘာသာ ခေါင်းစဉ်အတို",
+      "description": "အမည်နှင့် အိမ်ထောင်စုအမှတ်စဉ် ပါဝင်သော တိကျသည့် မြန်မာဘာသာ စစ်ဆေးတွေ့ရှိချက်",
       "affectedNodeIds": [1, 2],
       "fieldName": "fullNameMm" | "remark" | "fatherNameRaw" | null,
       "expectedValue": string | null,
       "actualValue": string | null,
-      "recommendation": "clear action for officer"
+      "recommendation": "မြို့နယ်ဦးစီးမှူးအတွက် ရှင်းလင်းသော မြန်မာဘာသာ အကြံပြုချက်"
     }
   ],
   "recommendationsByCode": {
-    "HONORIFIC_VARIATION": "optional sharper recommendation"
+    "HONORIFIC_VARIATION": "မြန်မာဘာသာ အကြံပြုချက်"
   }
 }
 Do not invent fake IDs or markdown fences."""
@@ -98,12 +101,52 @@ def _levenshtein(a: str, b: str) -> int:
 
 
 def _parse_date(raw: Any) -> Optional[date]:
-    if not raw or not isinstance(raw, str):
+    if not raw:
         return None
-    try:
-        return date.fromisoformat(raw[:10])
-    except ValueError:
-        return None
+    if isinstance(raw, (list, tuple)) and len(raw) >= 3:
+        try:
+            return date(int(raw[0]), int(raw[1]), int(raw[2]))
+        except (TypeError, ValueError):
+            return None
+    if isinstance(raw, str):
+        try:
+            return date.fromisoformat(raw.strip()[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _format_date(raw: Any, fallback_year: Any = None) -> str:
+    parsed = _parse_date(raw)
+    if parsed is not None:
+        return parsed.isoformat()
+    if isinstance(fallback_year, int):
+        return str(fallback_year)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return "မသိရှိ"
+
+
+def _display_name(node: Dict[str, Any]) -> str:
+    mm = _norm_ws(node.get("fullNameMm"))
+    if mm:
+        return mm
+    en = _norm_ws(node.get("fullNameEn"))
+    if en:
+        return en
+    return f"#{node.get('id')}"
+
+
+def _role_mm(role: str) -> str:
+    return "မိခင်" if role == "mother" else "ဖခင်"
+
+
+def _status_mm(status: Optional[str]) -> str:
+    return {
+        "ACTIVE": "လက်ရှိနေထိုင်",
+        "MOVED_OUT": "ပြောင်းရွှေ့ထွက်ခွာ",
+        "DECEASED": "ကွယ်လွန်",
+    }.get((status or "").upper(), "မသိရှိ")
 
 
 def _year_gap(parent: Dict[str, Any], child: Dict[str, Any]) -> Optional[int]:
@@ -149,7 +192,7 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                 continue
             use_mm = _has_myanmar(raw_name) and bool(_norm_ws(parent.get("fullNameMm")))
             linked_name = _norm_ws(parent.get("fullNameMm") if use_mm else parent.get("fullNameEn"))
-            child_display = _norm_ws(child.get("fullNameMm")) if (use_mm and child.get("fullNameMm")) else child.get("fullNameEn")
+            child_display = _display_name(child)
             if not linked_name or raw_name.lower() == linked_name.lower():
                 continue
 
@@ -157,12 +200,13 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
             link_core = _strip_honorific(linked_name)
             dist = _levenshtein(rec_core, link_core)
             ids = [x for x in (parent.get("id"), cid) if isinstance(x, int)]
+            role_mm = _role_mm(role)
 
             if rec_core == link_core or dist <= 2:
                 rec_hon = _extract_honorific(raw_name)
                 link_hon = _extract_honorific(linked_name)
                 suffix = (
-                    f" ({link_hon} vs {rec_hon})"
+                    f" ({link_hon} နှင့် {rec_hon})"
                     if rec_hon and link_hon and rec_hon.lower() != link_hon.lower()
                     else ""
                 )
@@ -170,17 +214,17 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                     CrossCheckFinding(
                         code="HONORIFIC_VARIATION",
                         severity="MEDIUM",
-                        title=f"{role.capitalize()} name honorific/spelling variation{suffix}",
+                        title=f"{role_mm}အမည် ဂုဏ်ထူးဝိသေသ / စာလုံးပေါင်း ကွဲလွဲမှု{suffix}",
                         description=(
-                            f"{child_display} ({_safe_serial(child)}) lists {role} as "
-                            f"'{raw_name}', while linked {role} #{pid} ({_safe_serial(parent)}) "
-                            f"is '{linked_name}'."
+                            f"{child_display} ({_safe_serial(child)}) ၏ မှတ်တမ်းတွင် {role_mm}အမည်ကို "
+                            f"'{raw_name}' ဟု ဖော်ပြထားသော်လည်း ချိတ်ဆက်ထားသော {role_mm} #{pid} "
+                            f"({_safe_serial(parent)}) ၏ အမည်မှာ '{linked_name}' ဖြစ်နေပါသည်။"
                         ),
                         affectedNodeIds=ids,
                         fieldName=raw_key,
                         expectedValue=linked_name,
                         actualValue=raw_name,
-                        recommendation="Verify honorific and romanization against the physical Form 66/6 sheet.",
+                        recommendation="မူရင်း ပုံစံ ၆၆/၆ စာရွက်နှင့် တိုက်ဆိုင်၍ အမည်ရှေ့ဆက်နှင့် စာလုံးပေါင်း ကိုက်ညီမှုကို စစ်ဆေးပါ။",
                     )
                 )
             else:
@@ -189,17 +233,17 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                     CrossCheckFinding(
                         code=code,
                         severity="HIGH",
-                        title=f"Conflicting {role}'s name across linked households",
+                        title=f"ဆက်စပ်အိမ်ထောင်စုများအကြား {role_mm}အမည် မကိုက်ညီမှု",
                         description=(
-                            f"{child_display} ({_safe_serial(child)}) lists {role} as "
-                            f"'{raw_name}', conflicting with linked {role} #{pid} "
-                            f"('{linked_name}', {_safe_serial(parent)})."
+                            f"{child_display} ({_safe_serial(child)}) ၏ မှတ်တမ်းတွင် {role_mm}အမည်ကို "
+                            f"'{raw_name}' ဟု ဖော်ပြထားပြီး ချိတ်ဆက်ထားသော {role_mm} #{pid} "
+                            f"('{linked_name}', {_safe_serial(parent)}) နှင့် ကွဲလွဲနေပါသည်။"
                         ),
                         affectedNodeIds=ids,
                         fieldName=raw_key,
                         expectedValue=linked_name,
                         actualValue=raw_name,
-                        recommendation="Escalate for manual township verification and inspect supporting lineage records.",
+                        recommendation="မြို့နယ် လူဝင်မှုကြီးကြပ်ရေး တာဝန်ခံမှ ဆက်စပ်မိသားစုမှတ်တမ်းများနှင့် လူကိုယ်တိုင် တိုက်ဆိုင်စစ်ဆေးပါ။",
                     )
                 )
 
@@ -207,18 +251,26 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
     for child in nodes:
         cid = child.get("id")
         c_dob = _parse_date(child.get("dateOfBirth"))
+        c_dob_text = _format_date(child.get("dateOfBirth"), child.get("dobYear"))
         for id_key, role in (("fatherId", "father"), ("motherId", "mother")):
             pid = child.get(id_key)
             parent = by_id.get(pid) if isinstance(pid, int) else None
             if not parent:
                 continue
             ids = [x for x in (parent.get("id"), cid) if isinstance(x, int)]
+            role_mm = _role_mm(role)
+            p_dob_text = _format_date(parent.get("dateOfBirth"), parent.get("dobYear"))
             gap = _year_gap(parent, child)
             if gap is not None and gap < _MIN_PARENT_AGE_GAP:
                 title = (
-                    f"Child born before linked {role}"
+                    f"ဆက်စပ်{role_mm} မွေးဖွားချိန်ထက် သား/သမီး မွေးဖွားချိန် စောနေပါသည်"
                     if gap < 0
-                    else "Impossible parent-child age difference"
+                    else "မဖြစ်နိုင်သော မိဘနှင့် သား/သမီး အသက်ကွာဟချက်"
+                )
+                relation_clause = (
+                    f"ထက် အသက် {abs(gap)} နှစ် ကြီးနေပါသည်။"
+                    if gap < 0
+                    else f"ထက် အသက် {gap} နှစ်သာ ငယ်နေပါသည်။"
                 )
                 findings.append(
                     CrossCheckFinding(
@@ -226,35 +278,37 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                         severity="CRITICAL",
                         title=title,
                         description=(
-                            f"{child.get('fullNameEn')} (DOB {child.get('dateOfBirth') or child.get('dobYear')}) "
-                            f"is {abs(gap)} year(s) {'older than' if gap < 0 else 'younger than'} linked {role} "
-                            f"{parent.get('fullNameEn')} (DOB {parent.get('dateOfBirth') or parent.get('dobYear')})."
+                            f"{_display_name(child)} (မွေးသက္ကရာဇ် {c_dob_text}, {_safe_serial(child)}) သည် "
+                            f"ဆက်စပ်{role_mm} {_display_name(parent)} "
+                            f"(မွေးသက္ကရာဇ် {p_dob_text}, {_safe_serial(parent)}) {relation_clause}"
                         ),
                         affectedNodeIds=ids,
                         fieldName="dateOfBirth",
-                        expectedValue=f">= {_MIN_PARENT_AGE_GAP} years gap",
-                        actualValue=f"{gap} years gap",
-                        recommendation="Inspect Form 66/6 DOB boxes for OCR or transcription errors.",
+                        expectedValue=f"အနည်းဆုံး {_MIN_PARENT_AGE_GAP} နှစ် ကွာဟရမည်",
+                        actualValue=f"{gap} နှစ် ကွာဟမှု",
+                        recommendation="မူရင်း ပုံစံ ၆၆/၆ မွေးသက္ကရာဇ် အကွက်များတွင် OCR သို့မဟုတ် စာရင်းသွင်း မှားယွင်းမှု ရှိ/မရှိ စစ်ဆေးပါ (ဥပမာ - 1978 နှင့် 1998)။",
                     )
                 )
 
             p_dod = _parse_date(parent.get("dateOfDeath"))
             if c_dob and p_dod:
                 if role == "father" and c_dob > p_dod + timedelta(days=366):
+                    latest = p_dod + timedelta(days=366)
                     findings.append(
                         CrossCheckFinding(
                             code="POSTHUMOUS_BIRTH_ANOMALY",
                             severity="HIGH",
-                            title="Child born over 1 year after father's recorded death",
+                            title="ဖခင် ကွယ်လွန်ပြီး ၁ နှစ်ကျော်မှ မွေးဖွားထားသည့် မှတ်တမ်း",
                             description=(
-                                f"{child.get('fullNameEn')} (DOB {c_dob}) was born more than 12 months "
-                                f"after father {parent.get('fullNameEn')}'s death ({p_dod})."
+                                f"{_display_name(child)} (မွေးသက္ကရာဇ် {c_dob.isoformat()}) သည် ဆက်စပ်ဖခင် "
+                                f"{_display_name(parent)} ကွယ်လွန်သည့်ရက် ({p_dod.isoformat()}) ပြီးနောက် "
+                                f"၁၂ လကျော်မှ မွေးဖွားထားပါသည်။"
                             ),
                             affectedNodeIds=ids,
                             fieldName="dateOfDeath",
-                            expectedValue=f"Child DOB <= {p_dod + timedelta(days=366)}",
-                            actualValue=str(c_dob),
-                            recommendation="Verify date of death or lineage link on physical Form 66/6.",
+                            expectedValue=f"မွေးသက္ကရာဇ် {latest.isoformat()} သို့မဟုတ် ယင်းထက်စောရမည်",
+                            actualValue=c_dob.isoformat(),
+                            recommendation="မူရင်း ပုံစံ ၆၆/၆ ရှိ ကွယ်လွန်သည့်ရက် သို့မဟုတ် မိဘဆက်စပ်မှု ချိတ်ဆက်ချက်ကို စစ်ဆေးပါ။",
                         )
                     )
                 elif role == "mother" and c_dob > p_dod:
@@ -262,16 +316,16 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                         CrossCheckFinding(
                             code="POSTHUMOUS_BIRTH_ANOMALY",
                             severity="CRITICAL",
-                            title="Child born after mother's recorded death",
+                            title="မိခင် ကွယ်လွန်ပြီးမှ မွေးဖွားထားသည့် မှတ်တမ်း",
                             description=(
-                                f"{child.get('fullNameEn')} (DOB {c_dob}) was born after mother "
-                                f"{parent.get('fullNameEn')}'s death ({p_dod})."
+                                f"{_display_name(child)} (မွေးသက္ကရာဇ် {c_dob.isoformat()}) သည် ဆက်စပ်မိခင် "
+                                f"{_display_name(parent)} ကွယ်လွန်သည့်ရက် ({p_dod.isoformat()}) နောက်ပိုင်းမှ မွေးဖွားထားပါသည်။"
                             ),
                             affectedNodeIds=ids,
                             fieldName="dateOfDeath",
-                            expectedValue=f"Child DOB <= {p_dod}",
-                            actualValue=str(c_dob),
-                            recommendation="Inspect DOB and date of death entries for transcription error.",
+                            expectedValue=f"မွေးသက္ကရာဇ် {p_dod.isoformat()} သို့မဟုတ် ယင်းထက်စောရမည်",
+                            actualValue=c_dob.isoformat(),
+                            recommendation="မွေးသက္ကရာဇ်နှင့် ကွယ်လွန်သည့်ရက် စာရင်းသွင်းချက်များ မှားယွင်းမှု ရှိ/မရှိ စစ်ဆေးပါ။",
                         )
                     )
 
@@ -284,7 +338,9 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
                 continue
             if a.get("sex") != b.get("sex"):
                 continue
-            if not a.get("dateOfBirth") or a.get("dateOfBirth") != b.get("dateOfBirth"):
+            a_dob = _parse_date(a.get("dateOfBirth"))
+            b_dob = _parse_date(b.get("dateOfBirth"))
+            if not a_dob or a_dob != b_dob:
                 continue
             shared_parent = (
                 (a.get("fatherId") is not None and a.get("fatherId") == b.get("fatherId"))
@@ -296,26 +352,33 @@ def _run_deterministic_checks(nodes: List[Dict[str, Any]]) -> List[CrossCheckFin
             core_b = _strip_honorific(_norm_ws(b.get("fullNameEn")))
             if core_a != core_b:
                 continue
+            hon_a = _extract_honorific(_norm_ws(a.get("fullNameEn")))
+            hon_b = _extract_honorific(_norm_ws(b.get("fullNameEn")))
             moved = a.get("recordStatus") == "MOVED_OUT" or b.get("recordStatus") == "MOVED_OUT"
             ids = [x for x in (a.get("id"), b.get("id")) if isinstance(x, int)]
+            title = (
+                f"အိမ်ထောင်စုချင်း အမည်ရှေ့ဆက် ကွဲလွဲသည့် တူညီနိုင်ချေမှတ်တမ်း ({hon_a} နှင့် {hon_b})"
+                if hon_a.lower() != hon_b.lower()
+                else "အိမ်ထောင်စုချင်း ထပ်နေနိုင်သည့် သို့မဟုတ် ပြောင်းရွှေ့မှတ်တမ်း"
+            )
             findings.append(
                 CrossCheckFinding(
                     code="CROSS_HOUSEHOLD_HONORIFIC_DRIFT",
                     severity="LOW" if moved else "MEDIUM",
-                    title="Cross-household identity match / transfer record",
+                    title=title,
                     description=(
-                        f"{a.get('fullNameEn')} ({_safe_serial(a)}, {a.get('recordStatus')}) and "
-                        f"{b.get('fullNameEn')} ({_safe_serial(b)}, {b.get('recordStatus')}) share "
-                        f"DOB ({a.get('dateOfBirth')}), core name, and linked parent(s)."
+                        f"{_display_name(a)} ({_safe_serial(a)}, {_status_mm(a.get('recordStatus'))}) နှင့် "
+                        f"{_display_name(b)} ({_safe_serial(b)}, {_status_mm(b.get('recordStatus'))}) တို့သည် "
+                        f"မွေးသက္ကရာဇ် ({a_dob.isoformat()})၊ အမည်အရင်းနှင့် ဆက်စပ်မိဘများ တူညီနေပါသည်။"
                     ),
                     affectedNodeIds=ids,
                     fieldName="fullNameEn",
-                    expectedValue=b.get("fullNameEn"),
-                    actualValue=a.get("fullNameEn"),
+                    expectedValue=_display_name(b),
+                    actualValue=_display_name(a),
                     recommendation=(
-                        "Expected for MOVED_OUT transfer line; verify e-ID link."
+                        "ပြောင်းရွှေ့ထွက်ခွာမှတ်တမ်းဟောင်းအတွက် ဖြစ်နိုင်ပြီး နှစ်ဖက်စလုံး၏ e-ID UID ချိတ်ဆက်မှု မှန်ကန်ကြောင်း အတည်ပြုပါ။"
                         if moved
-                        else "Confirm whether both active household entries refer to the same citizen."
+                        else "လက်ရှိအိမ်ထောင်စု စာရင်းနှစ်ခုစလုံးသည် နိုင်ငံသားတစ်ဦးတည်းအား ရည်ညွှန်းခြင်း ဟုတ်/မဟုတ် စစ်ဆေးပါ။"
                     ),
                 )
             )
@@ -353,8 +416,8 @@ def _compact_nodes_for_llm(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             "serialNumber": n.get("serialNumber"),
             "fullNameEn": n.get("fullNameEn"),
             "fullNameMm": n.get("fullNameMm"),
-            "dateOfBirth": n.get("dateOfBirth"),
-            "dateOfDeath": n.get("dateOfDeath"),
+            "dateOfBirth": _format_date(n.get("dateOfBirth"), n.get("dobYear")),
+            "dateOfDeath": _format_date(n.get("dateOfDeath")) if n.get("dateOfDeath") else None,
             "sex": n.get("sex"),
             "fatherNameRaw": n.get("fatherNameRaw"),
             "motherNameRaw": n.get("motherNameRaw"),
@@ -382,9 +445,9 @@ async def run_cross_check(subgraph: Dict[str, Any]) -> CrossCheckResponse:
 
     findings = _run_deterministic_checks(nodes)
     summary = (
-        f"No identity, honorific, lineage, or age-gap anomalies detected across {len(nodes)} record(s)."
+        f"မှတ်တမ်း {len(nodes)} ခုအတွင်း အမည်၊ ဂုဏ်ထူးဝိသေသ၊ မိဘဆက်စပ်မှုနှင့် အသက်ကွာဟချက် ကွဲလွဲမှု မတွေ့ရှိပါ။"
         if not findings
-        else f"Detected {len(findings)} linkage finding(s) across {len(nodes)} record(s) in {household_count} household(s)."
+        else f"အိမ်ထောင်စု {household_count} စုရှိ မှတ်တမ်း {len(nodes)} ခုအတွင်း ဆက်စပ်မှု ကွဲလွဲချက် {len(findings)} ခု တွေ့ရှိပါသည်။"
     )
 
     llm_prompt = json.dumps(
@@ -457,7 +520,7 @@ async def run_cross_check(subgraph: Dict[str, Any]) -> CrossCheckResponse:
     except Exception:
         if not settings.allow_mock_fallback:
             raise
-        summary = f"{summary} (Deterministic check — Ollama enrichment unavailable.)"
+        summary = f"{summary} (Ollama AI သို့ မချိတ်ဆက်နိုင်သဖြင့် စည်းမျဉ်းအခြေခံ စစ်ဆေးမှုကို အသုံးပြုထားပါသည်။)"
 
     findings.sort(key=lambda f: (-_SEVERITY_RANK.get(f.severity, 1), f.code))
     risk_score, overall_sev = _score_and_severity(findings)

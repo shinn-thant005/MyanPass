@@ -147,6 +147,7 @@ class FastApiHttpAiClientTest {
 
         assertThat(result.aiStatus()).isEqualTo(AiStatus.DEGRADED);
         assertThat(result.severity()).isEqualTo(Severity.LOW);
+        assertThat(result.summary()).contains("FastAPI AI ဝန်ဆောင်မှုသို့ မချိတ်ဆက်နိုင်သဖြင့်");
         server.verify();
     }
 
@@ -229,6 +230,37 @@ class FastApiHttpAiClientTest {
         assertThat(result.viewMode()).isEqualTo(ViewMode.PROFESSION);
         assertThat(result.degree()).isEqualTo(2);
         assertThat(result.aiStatus()).isEqualTo(AiStatus.FASTAPI_AI_CONNECTED);
+        server.verify();
+    }
+
+    @Test
+    void parseIntent_resolvesRaceNationalityAndReligionViewModes() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8000");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FastApiHttpAiClient client = new FastApiHttpAiClient(builder.build(), new MockRuleBasedAiClient());
+
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {"action":"attribute_hierarchy","target_type":"household","target_value":"တမန-၀၁၄၈၂၅","degree":2,"display_fields":["လူမျိုး"],"clarification_reason":null}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {"action":"attribute_hierarchy","target_type":"household","target_value":"တမန-၀၁၄၈၂၅","degree":2,"display_fields":["citizenship"],"clarification_reason":null}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {"action":"attribute_hierarchy","target_type":"household","target_value":"တမန-၀၁၄၈၂၅","degree":2,"display_fields":["ဘာသာ"],"clarification_reason":null}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://localhost:8000/api/ai/query"))
+                .andRespond(withSuccess("""
+                        {"action":"attribute_hierarchy","target_type":"household","target_value":"HH-101","degree":2,"display_fields":["ethnicity"],"clarification_reason":null}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.parseIntent("လူမျိုး တမန-၀၁၄၈၂၅").viewMode()).isEqualTo(ViewMode.RACE);
+        assertThat(client.parseIntent("နိုင်ငံသား တမန-၀၁၄၈၂၅").viewMode()).isEqualTo(ViewMode.NATIONALITY);
+        assertThat(client.parseIntent("ဘာသာ တမန-၀၁၄၈၂၅").viewMode()).isEqualTo(ViewMode.RELIGION);
+        assertThat(client.parseIntent("ethnicity HH-101").viewMode()).isEqualTo(ViewMode.RACE);
+
         server.verify();
     }
 }

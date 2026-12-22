@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myanpass_frontend/export/simple_pdf_builder.dart';
 import 'package:myanpass_frontend/models/enums.dart';
 import 'package:myanpass_frontend/models/graph_models.dart';
 import 'package:myanpass_frontend/theme/myanpass_theme.dart';
 import 'package:myanpass_frontend/widgets/genogram_layout.dart';
+import 'package:myanpass_frontend/widgets/single_household_diagram.dart';
 import 'package:myanpass_frontend/widgets/tree_layout.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
 void main() {
   MemberNode buildNode({
@@ -418,5 +422,120 @@ void main() {
     expect(stats.householdsByRegion, hasLength(3));
     expect(stats.householdsByRegion.first.regionNameMm, 'နေပြည်တော်ပြည်ထောင်စုနယ်မြေ');
     expect(stats.householdsByRegion.last.householdCount, 0);
+  });
+
+  test('ViewMode supports RACE, NATIONALITY, and RELIGION plus Form 66/6 official fields', () {
+    expect(ViewMode.fromWire('RACE'), ViewMode.race);
+    expect(ViewMode.fromWire('NATIONALITY'), ViewMode.nationality);
+    expect(ViewMode.fromWire('RELIGION'), ViewMode.religion);
+    expect(ViewMode.race.label, 'လူမျိုး');
+    expect(ViewMode.nationality.label, 'နိုင်ငံသား');
+    expect(ViewMode.religion.label, 'ဘာသာ');
+
+    final header = HouseholdHeader.fromJson({
+      'id': 1,
+      'serialNumber': 'တမန-၀၁၄၈၂၅',
+      'buildingNo': 'တိုက် ၁၄ (အေ)',
+      'floorNo': 'တတိယထပ်',
+      'roomNo': '၃၀၂',
+      'houseNo': '၂၄',
+      'street': 'ဗညားဒလလမ်း',
+      'ward': 'ကျောက်မြောင်းအရှေ့',
+      'town': 'ရန်ကုန်',
+      'township': 'တာမွေ',
+      'stateDivision': 'ရန်ကုန်တိုင်းဒေသကြီး',
+      'formEdition': 'ပုံစံ ၆၆/၆ (တတိယပုံစံ)',
+      'officerTitle': 'မြို့နယ်ဦးစီးမှူး',
+      'officerSignedDate': '2019-03-15',
+      'formSlipNo': 'စလ-019826',
+    });
+    expect(header.formEdition, 'ပုံစံ ၆၆/၆ (တတိယပုံစံ)');
+    expect(header.officerTitle, 'မြို့နယ်ဦးစီးမှူး');
+    expect(header.officerSignedDate, '2019-03-15');
+    expect(header.formSlipNo, 'စလ-019826');
+    expect(header.formattedAddress, contains('အခန်း ၃၀၂'));
+
+    final node = MemberNode.fromJson({
+      'id': 5,
+      'householdId': 1,
+      'serialNumber': 'တမန-၀၁၄၈၂၅',
+      'srNo': 5,
+      'degree': 0,
+      'primaryLabel': 'မောင်ကျော်ဇင်',
+      'secondaryLabel': 'Maung Kyaw Zin',
+      'fullNameMm': 'မောင်ကျော်ဇင်',
+      'fullNameEn': 'Maung Kyaw Zin',
+      'sex': 'M',
+      'relationshipToHead': 'သား',
+      'race': 'ဗမာ/ရှမ်း',
+      'nationality': 'မြန်မာ',
+      'religion': 'ဗုဒ္ဓ',
+      'nrcForeignerNo': null,
+      'recordStatus': 'ACTIVE',
+    });
+    expect(node.projectedPrimaryLabel(ViewMode.race), 'ဗမာ/ရှမ်း');
+    expect(node.projectedSecondaryLabel(ViewMode.race), 'မောင်ကျော်ဇင်');
+    expect(node.projectedPrimaryLabel(ViewMode.nationality), 'မြန်မာ');
+    expect(node.projectedPrimaryLabel(ViewMode.religion), 'ဗုဒ္ဓ');
+    expect(node.projectedSecondaryLabel(ViewMode.religion), 'မောင်ကျော်ဇင်');
+    expect(node.nrcForeignerNo, isNull);
+  });
+
+  test('SimplePdfBuilder produces valid Landscape A4 PDF 1.4 wrapping JPEG bytes', () {
+    final dummyJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0xFF, 0xD9]);
+    final pdf = SimplePdfBuilder.buildSinglePageLandscapeA4FromJpeg(
+      jpegBytes: dummyJpeg,
+      imageWidthPx: 2805,
+      imageHeightPx: 1985,
+    );
+    final text = latin1.decode(pdf);
+    expect(text.startsWith('%PDF-1.4\n'), isTrue);
+    expect(text, contains('/MediaBox [0 0 841.89 595.28]'));
+    expect(text, contains('/Filter /DCTDecode'));
+    expect(text, contains('/Width 2805 /Height 1985'));
+    expect(text, contains('xref\n0 6\n'));
+    expect(text, contains('startxref\n'));
+    expect(text.trimRight().endsWith('%%EOF'), isTrue);
+  });
+
+  test('computeSingleHouseholdPrintLayout places spouses together above children without overlap', () {
+    final head = buildNode(id: 1, householdId: 1, serial: 'တမန-၀၁၄၈၂၅', name: 'Head', srNo: 1, spouseId: 2);
+    final wife = MemberNode(
+      id: 2,
+      householdId: 1,
+      serialNumber: 'တမန-၀၁၄၈၂၅',
+      srNo: 2,
+      degree: 0,
+      primaryLabel: 'Wife',
+      secondaryLabel: 'Wife',
+      fullNameEn: 'Wife',
+      sex: 'F',
+      spouseId: 1,
+      relationshipToHead: 'ဇနီး',
+      recordStatus: RecordStatus.active,
+    );
+    final child1 = buildNode(id: 3, householdId: 1, serial: 'တမန-၀၁၄၈၂၅', name: 'Son', srNo: 3, fatherId: 1, motherId: 2);
+    final child2 = buildNode(id: 4, householdId: 1, serial: 'တမန-၀၁၄၈၂၅', name: 'Son 2', srNo: 4, fatherId: 1, motherId: 2);
+
+    final layout = computeSingleHouseholdPrintLayout([head, wife, child1, child2]);
+    expect(layout.positions[1]!.dy, equals(layout.positions[2]!.dy));
+    expect(layout.positions[1]!.dx, lessThan(layout.positions[2]!.dx));
+    expect(layout.positions[3]!.dy, greaterThan(layout.positions[1]!.dy));
+    expect(layout.positions[4]!.dy, equals(layout.positions[3]!.dy));
+    expect(layout.positions[3]!.dx, isNot(equals(layout.positions[4]!.dx)));
+  });
+
+  test('detectRegistryQueryKind classifies UID, NRC, Burmese/ASCII serials, and names', () {
+    expect(detectRegistryQueryKind('EID-MM-000101'), RegistryQueryKind.uid);
+    expect(detectRegistryQueryKind('uid-42'), RegistryQueryKind.uid);
+    expect(detectRegistryQueryKind('12/TaMaNa(N)142856'), RegistryQueryKind.nrc);
+    expect(detectRegistryQueryKind('၁၂/တမန(နိုင်)၁၄၂၈၅၆'), RegistryQueryKind.nrc);
+    expect(detectRegistryQueryKind('တမန-၀၁၄၈၂၅'), RegistryQueryKind.serialNumber);
+    expect(detectRegistryQueryKind('မအမ-၀၁၂၃၀၄'), RegistryQueryKind.serialNumber);
+    expect(detectRegistryQueryKind('12/TMN-004512'), RegistryQueryKind.serialNumber);
+    expect(detectRegistryQueryKind('HH-101'), RegistryQueryKind.serialNumber);
+    expect(detectRegistryQueryKind('ဦးအောင်မင်း'), RegistryQueryKind.text);
+    expect(detectRegistryQueryKind('U Kyaw Zin'), RegistryQueryKind.text);
+    expect(detectRegistryQueryKind(''), RegistryQueryKind.text);
   });
 }

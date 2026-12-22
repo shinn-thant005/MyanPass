@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
-import 'entity_forms.dart';
+import 'unified_registry_search.dart';
+import 'view_mode_dropdown.dart';
 
 class TopToolbar extends StatefulWidget {
   const TopToolbar({super.key});
@@ -14,19 +15,13 @@ class TopToolbar extends StatefulWidget {
 }
 
 class _TopToolbarState extends State<TopToolbar> {
-  final TextEditingController _structuredController = TextEditingController();
   final TextEditingController _aiPromptController = TextEditingController();
   bool _aiBarExpanded = false;
 
   @override
   void dispose() {
-    _structuredController.dispose();
     _aiPromptController.dispose();
     super.dispose();
-  }
-
-  void _runStructured(WorkstationController controller) {
-    controller.searchStructured(_structuredController.text);
   }
 
   void _runAi(WorkstationController controller) {
@@ -83,138 +78,23 @@ class _TopToolbarState extends State<TopToolbar> {
                 ],
               ),
 
-              // 1. Structured Lookup (NRC | Household Serial) + single input + Search
-              Container(
-                height: 38,
-                decoration: BoxDecoration(
-                  color: palette.surfaceMuted,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.border),
+              // 1. Unified server-side registry lookup (Household Serial / NRC / UID / Name)
+              UnifiedRegistrySearch(
+                width: 340,
+                height: 36,
+                degreeOptions: const [1, 2, 3],
+                selectedDegree: controller.selectedDegree,
+                onDegreeChanged: controller.setSelectedDegree,
+                onHouseholdSelected: (hh) => controller.selectHouseholdForGraph(
+                  hh.serialNumber,
+                  summary: hh,
                 ),
-                padding: const EdgeInsets.only(left: 10, right: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<LookupType>(
-                        value: controller.lookupType,
-                        dropdownColor: palette.surface,
-                        isDense: true,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: palette.accent,
-                        ),
-                        items: [
-                          for (final type in LookupType.values)
-                            DropdownMenuItem<LookupType>(
-                              value: type,
-                              child: Text(type.label),
-                            ),
-                        ],
-                        onChanged: (next) {
-                          if (next != null) controller.setLookupType(next);
-                        },
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 20,
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      color: palette.border,
-                    ),
-                    SizedBox(
-                      width: 215,
-                      child: TextField(
-                        controller: _structuredController,
-                        onChanged: (_) => setState(() {}),
-                        onSubmitted: (_) => _runStructured(controller),
-                        style: TextStyle(fontSize: 13, color: palette.textPrimary),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          hintText: controller.lookupType.hint,
-                          hintStyle: TextStyle(fontSize: 12, color: palette.textMuted),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        ),
-                      ),
-                    ),
-                    if (_structuredController.text.isNotEmpty)
-                      IconButton(
-                        tooltip: 'စာသား ရှင်းလင်းမည်',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.close_rounded, size: 15, color: palette.textMuted),
-                        onPressed: () => setState(() => _structuredController.clear()),
-                      ),
-                    const SizedBox(width: 2),
-                    FilledButton(
-                      onPressed: controller.isLoadingGraph ? null : () => _runStructured(controller),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 30),
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-                      ),
-                      child: const Text('ရှာဖွေရန်', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
+                onCitizenSelected: controller.selectCitizenForGraph,
+                onSubmitRaw: controller.searchUnified,
+                onCleared: controller.clearSelectedGraphHousehold,
               ),
 
-              // 2. Compact + Add dropdown menu
-              PopupMenuButton<String>(
-                tooltip: 'နိုင်ငံသား သို့မဟုတ် အိမ်ထောင်စု ထည့်မည်',
-                color: palette.surface,
-                onSelected: (choice) {
-                  if (choice == 'person') {
-                    showPersonFormDialog(context);
-                  } else if (choice == 'household') {
-                    showHouseholdFormDialog(context);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem<String>(
-                    value: 'person',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.person_add_alt_1_outlined, size: 18, color: palette.accent),
-                      title: Text('နိုင်ငံသားအသစ်', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'household',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.add_home_work_outlined, size: 18, color: palette.accent),
-                      title: Text('အိမ်ထောင်စုအသစ်', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary)),
-                    ),
-                  ),
-                ],
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F4C5C),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                      SizedBox(width: 4),
-                      Text(
-                        'ထည့်မည်',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 3. Separate "Ask AI..." toggle pill
+              // 2. Separate "Ask AI..." toggle pill
               InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: () => setState(() => _aiBarExpanded = !_aiBarExpanded),
@@ -257,38 +137,10 @@ class _TopToolbarState extends State<TopToolbar> {
                 ),
               ),
 
-              // View mode dropdown
-              Container(
-                height: 34,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: palette.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<ViewMode>(
-                    value: controller.viewMode,
-                    dropdownColor: palette.surface,
-                    isDense: true,
-                    icon: Icon(Icons.unfold_more_rounded, size: 16, color: palette.textMuted),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: palette.textPrimary,
-                    ),
-                    items: [
-                      for (final mode in ViewMode.values)
-                        DropdownMenuItem<ViewMode>(
-                          value: mode,
-                          child: Text(mode.label),
-                        ),
-                    ],
-                    onChanged: (next) {
-                      if (next != null) controller.setViewMode(next);
-                    },
-                  ),
-                ),
+              // Grouped ViewMode dropdown
+              ViewModeDropdown(
+                value: controller.viewMode,
+                onChanged: controller.setViewMode,
               ),
 
               // Layout toggle (Genogram default | Cards)

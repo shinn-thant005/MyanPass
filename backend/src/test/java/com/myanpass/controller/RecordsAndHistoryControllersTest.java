@@ -14,6 +14,7 @@ import com.myanpass.dto.VerificationHistoryDetailDto;
 import com.myanpass.dto.VerificationHistorySummaryDto;
 import com.myanpass.exception.GlobalExceptionHandler;
 import com.myanpass.service.CitizenManagementService;
+import com.myanpass.service.Form66ExcelExportService;
 import com.myanpass.service.HouseholdManagementService;
 import com.myanpass.service.VerificationService;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,9 @@ class RecordsAndHistoryControllersTest {
 
     @MockitoBean
     private HouseholdManagementService householdService;
+
+    @MockitoBean
+    private Form66ExcelExportService excelExportService;
 
     @MockitoBean
     private CitizenManagementService citizenService;

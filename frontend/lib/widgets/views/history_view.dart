@@ -161,7 +161,7 @@ class _HistoryViewState extends State<HistoryView> {
                       decoration: InputDecoration(
                         isDense: true,
                         labelText: 'အမှတ်စဉ် / အကြောင်းအရာ ရှာဖွေရန်',
-                        hintText: 'ဥပမာ - HH-102',
+                        hintText: 'ဥပမာ - တမန-၀၁၄၈၂၅',
                         prefixIcon: Icon(Icons.search_rounded, size: 17, color: palette.textMuted),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -453,15 +453,19 @@ class _HistoryViewState extends State<HistoryView> {
           ),
           const SizedBox(height: 6),
           Text(
-            'သိမ်းဆည်းချိန် ${_formatTimestamp(d.createdAt)} · စစ်ဆေးပြီးသူ ${d.checkedNodeCount} ဦး',
-            style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            'သိမ်းဆည်းချိန် ${_formatTimestamp(d.createdAt)} · စစ်ဆေးပြီးသူ ${d.checkedNodeCount} ဦး · ${d.aiStatus.badgeLabel}',
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: palette.textMuted),
           ),
           const SizedBox(height: 8),
           Text(
-            d.findings.isEmpty
-                ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-                : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${d.findings.length} ခု တွေ့ရှိပါသည်',
-            style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
+            (d.summary != null &&
+                    d.summary!.trim().isNotEmpty &&
+                    RegExp(r'[\u1000-\u109F]').hasMatch(d.summary!))
+                ? d.summary!.trim()
+                : (d.findings.isEmpty
+                    ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+                    : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${d.findings.length} ခု တွေ့ရှိပါသည်'),
+            style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textPrimary),
           ),
           if (d.householdSerial != null && d.householdSerial!.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -509,6 +513,7 @@ class _HistoryViewState extends State<HistoryView> {
                               '${f.severity.label} · ${f.title}',
                               style: TextStyle(
                                 fontSize: 12.5,
+                                height: 1.4,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
                               ),
@@ -516,14 +521,44 @@ class _HistoryViewState extends State<HistoryView> {
                             const SizedBox(height: 4),
                             Text(
                               f.description,
-                              style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.35),
+                              style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.4),
                             ),
+                            if (f.expectedValue != null || f.actualValue != null) ...[
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (f.expectedValue != null)
+                                    Text(
+                                      'မျှော်မှန်းတန်ဖိုး: ${f.expectedValue}',
+                                      style: TextStyle(
+                                        fontSize: 10.8,
+                                        height: 1.35,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
+                                      ),
+                                    ),
+                                  if (f.actualValue != null)
+                                    Text(
+                                      'တွေ့ရှိတန်ဖိုး: ${f.actualValue}',
+                                      style: TextStyle(
+                                        fontSize: 10.8,
+                                        height: 1.35,
+                                        fontWeight: FontWeight.w700,
+                                        color: fAccent,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                             if (f.recommendation != null && f.recommendation!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
                                 'အကြံပြုချက်: ${f.recommendation}',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 11.2,
+                                  height: 1.4,
                                   fontStyle: FontStyle.italic,
                                   color: palette.textMuted,
                                 ),

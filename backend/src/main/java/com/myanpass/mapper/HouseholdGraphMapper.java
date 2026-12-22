@@ -39,7 +39,11 @@ public class HouseholdGraphMapper {
                 household.getStateDivision(),
                 household.getTotalMaleReported(),
                 household.getTotalFemaleReported(),
-                household.getLastInspectedDate()
+                household.getLastInspectedDate(),
+                household.getFormEdition(),
+                household.getOfficerTitle(),
+                household.getOfficerSignedDate(),
+                household.getFormSlipNo()
         );
     }
 
@@ -69,7 +73,7 @@ public class HouseholdGraphMapper {
             secondaryLabel = projectSecondaryLabel(member, viewMode);
         } else if (projected.size() == 1) {
             primaryLabel = projected.get(0);
-            secondaryLabel = nonBlankOr(member.getFullNameEn(), member.getFullNameMm());
+            secondaryLabel = nonBlankOr(member.getFullNameMm(), member.getFullNameEn());
         } else {
             primaryLabel = projected.get(0);
             secondaryLabel = String.join(" · ", projected.subList(1, projected.size()));
@@ -115,7 +119,8 @@ public class HouseholdGraphMapper {
                 member.getDeathRemark(),
                 member.getRecordStatus() == RecordStatus.DECEASED,
                 ageInfo.age(),
-                ageInfo.display()
+                ageInfo.display(),
+                member.getNrcForeignerNo()
         );
     }
 
@@ -180,13 +185,17 @@ public class HouseholdGraphMapper {
             case PROFESSION -> nonBlankOr(member.getOccupation(), "Unlisted Occupation");
             case CITY -> nonBlankOr(member.getCurrentCity(), "Unknown City");
             case ORIGIN_CITY -> nonBlankOr(member.getOriginCity(), "Unknown Origin");
+            case RACE -> nonBlankOr(member.getRace(), "Unknown Race");
+            case NATIONALITY -> nonBlankOr(member.getNationality(), "Unknown Nationality");
+            case RELIGION -> nonBlankOr(member.getReligion(), "Unknown Religion");
         };
     }
 
     private String projectSecondaryLabel(HouseholdMember member, ViewMode viewMode) {
         return switch (viewMode) {
             case STANDARD -> nonBlankOr(member.getFullNameEn(), member.getRelationshipToHead());
-            case PROFESSION, CITY, ORIGIN_CITY -> nonBlankOr(member.getFullNameMm(), member.getFullNameEn());
+            case PROFESSION, CITY, ORIGIN_CITY, RACE, NATIONALITY, RELIGION ->
+                    nonBlankOr(member.getFullNameMm(), member.getFullNameEn());
         };
     }
 

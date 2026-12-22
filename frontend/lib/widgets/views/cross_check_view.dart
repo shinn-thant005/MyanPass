@@ -5,7 +5,7 @@ import '../../models/enums.dart';
 import '../../models/graph_models.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
-import '../household_search_picker.dart';
+import '../unified_registry_search.dart';
 
 /// Clean standalone view for triggering and inspecting the active cross-check run.
 /// Past runs are saved automatically on the backend and viewed on the `History` page.
@@ -17,13 +17,44 @@ class CrossCheckView extends StatefulWidget {
 }
 
 class _CrossCheckViewState extends State<CrossCheckView> {
-  final TextEditingController _nrcController = TextEditingController();
+  String _queryText = '';
   HouseholdSummary? _selectedHousehold;
+  MemberLookupItem? _selectedCitizen;
+  int _degree = 2;
 
-  @override
-  void dispose() {
-    _nrcController.dispose();
-    super.dispose();
+  void _executeCheck(WorkstationController controller) {
+    final raw = _queryText.trim();
+    if (_selectedCitizen != null) {
+      final nrc = _selectedCitizen!.nrcNumber?.trim();
+      final serial = _selectedCitizen!.serialNumber?.trim();
+      controller.runCrossCheck(
+        openDrawer: false,
+        overrideNrc: (nrc != null && nrc.isNotEmpty) ? nrc : null,
+        overrideSerialNumber: (nrc == null || nrc.isEmpty) ? serial : null,
+        degree: _degree,
+      );
+      return;
+    }
+    if (_selectedHousehold != null) {
+      controller.runCrossCheck(
+        openDrawer: false,
+        overrideSerialNumber: _selectedHousehold!.serialNumber,
+        degree: _degree,
+      );
+      return;
+    }
+    if (raw.isNotEmpty) {
+      final kind = detectRegistryQueryKind(raw);
+      controller.runCrossCheck(
+        openDrawer: false,
+        overrideNrc: kind == RegistryQueryKind.nrc ? raw.replaceAll(RegExp(r'\s+'), '') : null,
+        overrideUid: kind == RegistryQueryKind.uid ? raw.replaceAll(RegExp(r'\s+'), '') : null,
+        overrideSerialNumber: (kind == RegistryQueryKind.serialNumber || kind == RegistryQueryKind.text) ? raw : null,
+        degree: _degree,
+      );
+      return;
+    }
+    controller.runCrossCheck(openDrawer: false, degree: _degree);
   }
 
   @override
@@ -31,9 +62,7 @@ class _CrossCheckViewState extends State<CrossCheckView> {
     final controller = context.watch<WorkstationController>();
     final palette = MyanPassPalette.of(context);
     final report = controller.crossCheckReport;
-
     final effectiveSerial = _selectedHousehold?.serialNumber ?? controller.activeSerial;
-    final pickerLabel = _selectedHousehold?.displayLabel ?? controller.selectedGraphHousehold?.displayLabel ?? effectiveSerial;
 
     return ColoredBox(
       color: palette.canvasBg,
@@ -43,7 +72,7 @@ class _CrossCheckViewState extends State<CrossCheckView> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              // Target selection + trigger bar (searchable picker replaces static dropdown)
+              // Unified server-side registry lookup + degree selector + trigger button
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -56,37 +85,41 @@ class _CrossCheckViewState extends State<CrossCheckView> {
                   runSpacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    HouseholdSearchPicker(
-                      selectedLabel: pickerLabel,
-                      hintText: 'အိမ်ထောင်စု ရှာဖွေရန် (အမှတ်စဉ်၊ အိမ်ဦးစီး၊ မှတ်ပုံတင်)...',
-                      width: 295,
-                      onSelected: (hh) => setState(() => _selectedHousehold = hh),
-                      onCleared: () => setState(() => _selectedHousehold = null),
-                    ),
-                    SizedBox(
-                      width: 240,
-                      child: TextField(
-                        controller: _nrcController,
-                        style: TextStyle(fontSize: 13, color: palette.textPrimary),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          labelText: 'သို့မဟုတ် မှတ်ပုံတင်အမှတ် (ရွေးချယ်ခွင့်)',
-                          hintText: '12/TaMaNa(N)142856',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                      ),
+                    UnifiedRegistrySearch(
+                      width: 440,
+                      height: 40,
+                      initialText: effectiveSerial,
+                      degreeOptions: const [1, 2],
+                      selectedDegree: _degree,
+                      onDegreeChanged: (d) => setState(() => _degree = d),
+                      onHouseholdSelected: (hh) => setState(() {
+                        _selectedHousehold = hh;
+                        _selectedCitizen = null;
+                        _queryText = hh.serialNumber;
+                      }),
+                      onCitizenSelected: (item) => setState(() {
+                        _selectedCitizen = item;
+                        _selectedHousehold = null;
+                        _queryText = item.nrcNumber ?? item.serialNumber ?? item.fullNameEn;
+                      }),
+                      onSubmitRaw: (raw) {
+                        setState(() {
+                          _selectedHousehold = null;
+                          _selectedCitizen = null;
+                          _queryText = raw;
+                        });
+                        _executeCheck(controller);
+                      },
+                      onCleared: () => setState(() {
+                        _selectedHousehold = null;
+                        _selectedCitizen = null;
+                        _queryText = '';
+                      }),
                     ),
                     FilledButton.icon(
                       onPressed: controller.isRunningCrossCheck
                           ? null
-                          : () {
-                              final customNrc = _nrcController.text.trim();
-                              controller.runCrossCheck(
-                                openDrawer: false,
-                                overrideNrc: customNrc.isNotEmpty ? customNrc : null,
-                                overrideSerialNumber: customNrc.isEmpty ? effectiveSerial : null,
-                              );
-                            },
+                          : () => _executeCheck(controller),
                       icon: controller.isRunningCrossCheck
                           ? SizedBox(
                               width: 15,
@@ -188,7 +221,12 @@ class _CrossCheckViewState extends State<CrossCheckView> {
                     _FindingTile(
                       finding: finding,
                       palette: palette,
-                      findNodeName: (id) => controller.findNodeById(id)?.fullNameEn ?? 'နိုင်ငံသား #$id',
+                      findNodeName: (id) {
+                        final node = controller.findNodeById(id);
+                        if (node == null) return 'နိုင်ငံသား #$id';
+                        final mm = node.fullNameMm?.trim();
+                        return (mm != null && mm.isNotEmpty) ? mm : node.fullNameEn;
+                      },
                       onInspectOnGraph: (id) {
                         controller.setActiveSection(AppSection.linkageGraph);
                         if (controller.findNodeById(id) != null) {
@@ -262,19 +300,26 @@ class _RiskSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            report.findings.isEmpty
-                ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-                : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်',
-            style: TextStyle(fontSize: 13, color: palette.textPrimary),
+            _localizedSummary(report),
+            style: TextStyle(fontSize: 13, height: 1.45, color: palette.textPrimary),
           ),
           const SizedBox(height: 6),
           Text(
-            'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု',
-            style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+            'စစ်ဆေးပြီးသူ ${report.checkedNodeCount} ဦး · တွေ့ရှိချက် ${report.findings.length} ခု · ${report.aiStatus.badgeLabel}',
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: palette.textSecondary),
           ),
         ],
       ),
     );
+  }
+  static String _localizedSummary(CrossCheckResponse report) {
+    final s = report.summary?.trim();
+    if (s != null && s.isNotEmpty && RegExp(r'[\u1000-\u109F]').hasMatch(s)) {
+      return s;
+    }
+    return report.findings.isEmpty
+        ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
+        : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်';
   }
 }
 
@@ -291,9 +336,22 @@ class _FindingTile extends StatelessWidget {
   final String Function(int id) findNodeName;
   final ValueChanged<int> onInspectOnGraph;
 
+  static String? _fieldLabelMm(String? fieldName) {
+    return switch (fieldName) {
+      'fatherNameRaw' => 'ဖခင်အမည်',
+      'motherNameRaw' => 'မိခင်အမည်',
+      'dateOfBirth' => 'မွေးသက္ကရာဇ်',
+      'dateOfDeath' => 'ကွယ်လွန်သည့်ရက်',
+      'fullNameMm' || 'fullNameEn' => 'အမည်',
+      'remark' => 'မှတ်ချက်',
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = palette.severityAccent(finding.severity);
+    final fieldMm = _fieldLabelMm(finding.fieldName);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -314,16 +372,37 @@ class _FindingTile extends StatelessWidget {
                   finding.severity.label,
                   style: TextStyle(
                     fontSize: 10,
+                    height: 1.3,
                     fontWeight: FontWeight.w800,
                     color: palette.isDark ? const Color(0xFF0F172A) : Colors.white,
                   ),
                 ),
               ),
+              if (fieldMm != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: palette.borderSubtle),
+                  ),
+                  child: Text(
+                    fieldMm,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   finding.title,
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  style: TextStyle(fontSize: 13.5, height: 1.4, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
               ),
             ],
@@ -331,7 +410,7 @@ class _FindingTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             finding.description,
-            style: TextStyle(fontSize: 12.5, height: 1.4, color: palette.textSecondary),
+            style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textSecondary),
           ),
           if (finding.expectedValue != null || finding.actualValue != null) ...[
             const SizedBox(height: 8),
@@ -355,10 +434,10 @@ class _FindingTile extends StatelessWidget {
             ),
           ],
           if (finding.recommendation != null && finding.recommendation!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'အကြံပြုချက်: ${finding.recommendation}',
-              style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: palette.textMuted),
+              style: TextStyle(fontSize: 11.8, height: 1.4, fontStyle: FontStyle.italic, color: palette.textMuted),
             ),
           ],
           if (finding.affectedNodeIds.isNotEmpty) ...[

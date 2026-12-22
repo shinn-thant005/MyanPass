@@ -89,6 +89,20 @@ public class Household {
     @Column(name = "last_inspected_date")
     private LocalDate lastInspectedDate;
 
+    @Column(name = "form_edition", length = 64)
+    private String formEdition = DEFAULT_FORM_EDITION;
+
+    @Column(name = "officer_title", length = 128)
+    private String officerTitle;
+
+    @Column(name = "officer_signed_date")
+    private LocalDate officerSignedDate;
+
+    @Column(name = "form_slip_no", length = 64)
+    private String formSlipNo;
+
+    public static final String DEFAULT_FORM_EDITION = "ပုံစံ ၆၆/၆ (တတိယပုံစံ)";
+
     @Enumerated(EnumType.STRING)
     @Column(name = "record_status", nullable = false, length = 20)
     private HouseholdRecordStatus recordStatus = HouseholdRecordStatus.ACTIVE;
@@ -110,6 +124,9 @@ public class Household {
         }
         if (recordStatus == null) {
             recordStatus = HouseholdRecordStatus.ACTIVE;
+        }
+        if (formEdition == null || formEdition.isBlank()) {
+            formEdition = DEFAULT_FORM_EDITION;
         }
         updatedAt = now;
     }
@@ -140,6 +157,40 @@ public class Household {
             Integer totalFemaleReported,
             LocalDate lastInspectedDate
     ) {
+        updateHeader(
+                serialNumber, thaKaSaBlock, laWaSheetNo, dateOfEntry,
+                houseNo, floorNo, roomNo, buildingNo, street, ward,
+                villageTract, village, town, township, policeStation, stateDivision,
+                totalMaleReported, totalFemaleReported, lastInspectedDate,
+                this.formEdition, this.officerTitle, this.officerSignedDate, this.formSlipNo
+        );
+    }
+
+    public void updateHeader(
+            String serialNumber,
+            String thaKaSaBlock,
+            String laWaSheetNo,
+            LocalDate dateOfEntry,
+            String houseNo,
+            String floorNo,
+            String roomNo,
+            String buildingNo,
+            String street,
+            String ward,
+            String villageTract,
+            String village,
+            String town,
+            String township,
+            String policeStation,
+            String stateDivision,
+            Integer totalMaleReported,
+            Integer totalFemaleReported,
+            LocalDate lastInspectedDate,
+            String formEdition,
+            String officerTitle,
+            LocalDate officerSignedDate,
+            String formSlipNo
+    ) {
         this.serialNumber = serialNumber;
         this.thaKaSaBlock = thaKaSaBlock;
         this.laWaSheetNo = laWaSheetNo;
@@ -159,6 +210,10 @@ public class Household {
         this.totalMaleReported = totalMaleReported;
         this.totalFemaleReported = totalFemaleReported;
         this.lastInspectedDate = lastInspectedDate;
+        this.formEdition = (formEdition == null || formEdition.isBlank()) ? DEFAULT_FORM_EDITION : formEdition;
+        this.officerTitle = officerTitle;
+        this.officerSignedDate = officerSignedDate;
+        this.formSlipNo = formSlipNo;
     }
 
     public Long getId() {
@@ -239,6 +294,22 @@ public class Household {
 
     public LocalDate getLastInspectedDate() {
         return lastInspectedDate;
+    }
+
+    public String getFormEdition() {
+        return formEdition;
+    }
+
+    public String getOfficerTitle() {
+        return officerTitle;
+    }
+
+    public LocalDate getOfficerSignedDate() {
+        return officerSignedDate;
+    }
+
+    public String getFormSlipNo() {
+        return formSlipNo;
     }
 
     public HouseholdRecordStatus getRecordStatus() {

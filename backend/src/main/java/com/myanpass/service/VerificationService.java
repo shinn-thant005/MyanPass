@@ -217,10 +217,13 @@ public class VerificationService {
                 lead = subgraph.nodes().get(0);
             }
             String serial = householdSerial != null ? householdSerial : lead.serialNumber();
+            String leadName = (lead.fullNameMm() != null && !lead.fullNameMm().isBlank())
+                    ? lead.fullNameMm().trim()
+                    : lead.fullNameEn();
             if (serial != null && !serial.isBlank()) {
-                return serial + " · " + lead.fullNameEn();
+                return serial + " · " + leadName;
             }
-            return lead.fullNameEn();
+            return leadName;
         }
         return fallbackRef;
     }

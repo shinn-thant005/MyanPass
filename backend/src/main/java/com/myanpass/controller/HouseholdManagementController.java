@@ -1,37 +1,45 @@
 package com.myanpass.controller;
 
 import com.myanpass.domain.HouseholdRecordStatus;
-import com.myanpass.dto.CreateHouseholdRequestDto;
-import com.myanpass.dto.HouseholdCreatedResponseDto;
-import com.myanpass.dto.HouseholdHeaderDto;
 import com.myanpass.dto.HouseholdSummaryDto;
 import com.myanpass.dto.PageResponseDto;
-import com.myanpass.dto.UpdateHouseholdRequestDto;
+import com.myanpass.service.Form66ExcelExportService;
 import com.myanpass.service.HouseholdManagementService;
-import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
+/**
+ * Strictly read-only household search, records query, and Form 66/6 Excel export API.
+ */
 @RestController
 @RequestMapping("/api/v1/households")
 public class HouseholdManagementController {
 
-    private final HouseholdManagementService householdService;
+    private static final MediaType XLSX_MEDIA_TYPE = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
 
-    public HouseholdManagementController(HouseholdManagementService householdService) {
+    private final HouseholdManagementService householdService;
+    private final Form66ExcelExportService excelExportService;
+
+    public HouseholdManagementController(
+            HouseholdManagementService householdService,
+            Form66ExcelExportService excelExportService
+    ) {
         this.householdService = householdService;
+        this.excelExportService = excelExportService;
     }
 
     @GetMapping("/search")
@@ -66,21 +74,29 @@ public class HouseholdManagementController {
         );
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public HouseholdCreatedResponseDto createHousehold(
-            @Valid @RequestBody CreateHouseholdRequestDto request,
-            @RequestHeader(value = "X-Actor-Id", required = false) String actor
-    ) {
-        return householdService.createHousehold(request, actor);
-    }
-
-    @PutMapping("/{id}")
-    public HouseholdHeaderDto updateHousehold(
+    @GetMapping("/{id}/export/excel")
+    public ResponseEntity<byte[]> exportHouseholdExcel(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateHouseholdRequestDto request,
             @RequestHeader(value = "X-Actor-Id", required = false) String actor
     ) {
-        return householdService.updateHousehold(id, request, actor);
+        Form66ExcelExportService.ExcelExportPayload payload = excelExportService.exportHousehold(id, actor);
+        String rawSerial = (payload.serialNumber() != null && !payload.serialNumber().isBlank())
+                ? payload.serialNumber().trim().replaceAll("[\\\\/:*?\"<>|\\s]+", "_")
+                : "HH_" + id;
+        String utf8FileName = "Form66_6_" + rawSerial + ".xlsx";
+        String asciiSlug = rawSerial.replaceAll("[^A-Za-z0-9_-]+", "")
+                .replaceAll("^[-_]+|[-_]+$", "");
+        String asciiFileName = asciiSlug.isBlank()
+                ? "Form66_6_HH_" + id + ".xlsx"
+                : "Form66_6_" + asciiSlug + ".xlsx";
+        String encodedUtf8 = URLEncoder.encode(utf8FileName, StandardCharsets.UTF_8).replace("+", "%20");
+        String contentDisposition = "attachment; filename=\"" + asciiFileName
+                + "\"; filename*=UTF-8''" + encodedUtf8;
+
+        return ResponseEntity.ok()
+                .contentType(XLSX_MEDIA_TYPE)
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(payload.bytes());
     }
 }

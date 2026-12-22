@@ -105,6 +105,9 @@ public class HouseholdMember {
     @Column(name = "nrc_number", unique = true, length = 64)
     private String nrcNumber;
 
+    @Column(name = "nrc_foreigner_no", length = 64)
+    private String nrcForeignerNo;
+
     @Column(name = "race", length = 128)
     private String race;
 
@@ -374,8 +377,16 @@ public class HouseholdMember {
         return nrcSerial;
     }
 
+    public void setNrcForeignerNo(String nrcForeignerNo) {
+        this.nrcForeignerNo = nrcForeignerNo;
+    }
+
     public String getNrcNumber() {
         return nrcNumber;
+    }
+
+    public String getNrcForeignerNo() {
+        return nrcForeignerNo;
     }
 
     public String getRace() {

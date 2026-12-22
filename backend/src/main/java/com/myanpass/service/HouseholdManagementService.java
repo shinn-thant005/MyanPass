@@ -1,23 +1,10 @@
 package com.myanpass.service;
 
 import com.myanpass.domain.Household;
-import com.myanpass.domain.HouseholdMember;
-import com.myanpass.domain.HouseholdMembershipHistory;
 import com.myanpass.domain.HouseholdRecordStatus;
-import com.myanpass.domain.MembershipStatus;
-import com.myanpass.domain.ViewMode;
-import com.myanpass.dto.CreateHouseholdRequestDto;
-import com.myanpass.dto.HouseholdCreatedResponseDto;
-import com.myanpass.dto.HouseholdHeaderDto;
 import com.myanpass.dto.HouseholdSummaryDto;
-import com.myanpass.dto.MemberNodeDto;
 import com.myanpass.dto.PageResponseDto;
-import com.myanpass.dto.UpdateHouseholdRequestDto;
-import com.myanpass.exception.InvalidQueryException;
-import com.myanpass.exception.ResourceNotFoundException;
-import com.myanpass.mapper.HouseholdGraphMapper;
 import com.myanpass.repository.HouseholdMemberRepository;
-import com.myanpass.repository.HouseholdMembershipHistoryRepository;
 import com.myanpass.repository.HouseholdRepository;
 import com.myanpass.repository.spec.HouseholdSpecifications;
 import org.springframework.data.domain.Page;
@@ -28,14 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
+/**
+ * Read-only service for household search and filtered records pagination.
+ */
 @Service
 public class HouseholdManagementService {
 
@@ -53,142 +39,13 @@ public class HouseholdManagementService {
 
     private final HouseholdRepository householdRepository;
     private final HouseholdMemberRepository memberRepository;
-    private final HouseholdMembershipHistoryRepository membershipHistoryRepository;
-    private final HouseholdGraphMapper mapper;
-    private final AuditService auditService;
 
     public HouseholdManagementService(
             HouseholdRepository householdRepository,
-            HouseholdMemberRepository memberRepository,
-            HouseholdMembershipHistoryRepository membershipHistoryRepository,
-            HouseholdGraphMapper mapper,
-            AuditService auditService
+            HouseholdMemberRepository memberRepository
     ) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
-        this.membershipHistoryRepository = membershipHistoryRepository;
-        this.mapper = mapper;
-        this.auditService = auditService;
-    }
-
-    @Transactional
-    public HouseholdCreatedResponseDto createHousehold(CreateHouseholdRequestDto req, String actor) {
-        String serial = clean(req.serialNumber());
-        if (serial != null && householdRepository.existsBySerialNumberIgnoreCase(serial)) {
-            throw new InvalidQueryException("Household serialNumber '" + serial + "' already exists.");
-        }
-
-        Household household = new Household();
-        household.updateHeader(
-                serial,
-                clean(req.thaKaSaBlock()),
-                clean(req.laWaSheetNo()),
-                req.dateOfEntry(),
-                clean(req.houseNo()),
-                clean(req.floorNo()),
-                clean(req.roomNo()),
-                clean(req.buildingNo()),
-                clean(req.street()),
-                clean(req.ward()),
-                clean(req.villageTract()),
-                clean(req.village()),
-                clean(req.town()),
-                clean(req.township()),
-                clean(req.policeStation()),
-                clean(req.stateDivision()),
-                req.totalMaleReported(),
-                req.totalFemaleReported(),
-                req.lastInspectedDate()
-        );
-
-        Household saved = householdRepository.save(household);
-
-        List<MemberNodeDto> attachedMembers = new ArrayList<>();
-        if (req.existingMemberIds() != null && !req.existingMemberIds().isEmpty()) {
-            Set<Long> uniqueIds = new LinkedHashSet<>(req.existingMemberIds());
-            int srNo = 0;
-            String city = firstNonBlank(saved.getTown(), saved.getTownship());
-            for (Long memberId : uniqueIds) {
-                if (memberId == null) {
-                    continue;
-                }
-                HouseholdMember member = memberRepository.findByIdWithHousehold(memberId)
-                        .orElseThrow(() -> new ResourceNotFoundException("No citizen found with id " + memberId + "."));
-                srNo++;
-                String rel = (member.getRelationshipToHead() == null
-                        || member.getRelationshipToHead().isBlank()
-                        || "Unassigned".equalsIgnoreCase(member.getRelationshipToHead()))
-                        ? (srNo == 1 ? "Head" : "Member")
-                        : member.getRelationshipToHead();
-                LocalDate today = LocalDate.now();
-                membershipHistoryRepository.findByMemberIdAndStatus(member.getId(), MembershipStatus.CURRENT)
-                        .ifPresent(current -> {
-                            current.markPrevious(today, "Moved to " + (saved.getSerialNumber() == null ? "new household" : saved.getSerialNumber()));
-                            membershipHistoryRepository.saveAndFlush(current);
-                        });
-                membershipHistoryRepository.save(new HouseholdMembershipHistory(
-                        member.getId(),
-                        saved,
-                        rel,
-                        MembershipStatus.CURRENT,
-                        today,
-                        "Assigned during household creation"
-                ));
-
-                member.assignHousehold(saved, srNo, rel);
-                if (city != null) {
-                    member.setCurrentCity(city);
-                }
-                HouseholdMember updated = memberRepository.save(member);
-                attachedMembers.add(mapper.toNodeDto(updated, 0, ViewMode.STANDARD));
-                auditService.record(actor, "MOVE_HOUSEHOLD",
-                        "citizenId=" + updated.getId() + ",toHh=" + saved.getId());
-            }
-        }
-
-        auditService.record(actor, "CREATE_HOUSEHOLD",
-                "householdId=" + saved.getId() + ",serial=" + (saved.getSerialNumber() == null ? "none" : saved.getSerialNumber()));
-
-        return new HouseholdCreatedResponseDto(mapper.toHeaderDto(saved), attachedMembers);
-    }
-
-    @Transactional
-    public HouseholdHeaderDto updateHousehold(Long householdId, UpdateHouseholdRequestDto req, String actor) {
-        Household household = householdRepository.findById(householdId)
-                .orElseThrow(() -> new ResourceNotFoundException("No household found with id " + householdId + "."));
-
-        String serial = clean(req.serialNumber());
-        if (serial != null && householdRepository.existsBySerialNumberIgnoreCaseAndIdNot(serial, householdId)) {
-            throw new InvalidQueryException("Household serialNumber '" + serial + "' is already used by another household.");
-        }
-
-        household.updateHeader(
-                serial,
-                clean(req.thaKaSaBlock()),
-                clean(req.laWaSheetNo()),
-                req.dateOfEntry(),
-                clean(req.houseNo()),
-                clean(req.floorNo()),
-                clean(req.roomNo()),
-                clean(req.buildingNo()),
-                clean(req.street()),
-                clean(req.ward()),
-                clean(req.villageTract()),
-                clean(req.village()),
-                clean(req.town()),
-                clean(req.township()),
-                clean(req.policeStation()),
-                clean(req.stateDivision()),
-                req.totalMaleReported(),
-                req.totalFemaleReported(),
-                req.lastInspectedDate()
-        );
-
-        Household saved = householdRepository.save(household);
-        auditService.record(actor, "UPDATE_HOUSEHOLD",
-                "householdId=" + saved.getId() + ",serial=" + (saved.getSerialNumber() == null ? "none" : saved.getSerialNumber()));
-
-        return mapper.toHeaderDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -278,19 +135,5 @@ public class HouseholdManagementService {
             return DEFAULT_PAGE_SIZE;
         }
         return Math.min(size, MAX_PAGE_SIZE);
-    }
-
-    private String clean(String value) {
-        return (value != null && !value.isBlank()) ? value.trim() : null;
-    }
-
-    private String firstNonBlank(String a, String b) {
-        if (a != null && !a.isBlank()) {
-            return a.trim();
-        }
-        if (b != null && !b.isBlank()) {
-            return b.trim();
-        }
-        return null;
     }
 }

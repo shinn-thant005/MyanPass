@@ -26,7 +26,7 @@ class HouseholdGraphMapperTest {
 
         MemberNodeDto deduped = mapper.toNodeDto(member, 0, ViewMode.STANDARD, List.of("city", "current_city"));
         assertThat(deduped.primaryLabel()).isEqualTo("Naypyitaw");
-        assertThat(deduped.secondaryLabel()).isEqualTo("U Kyaw Zin");
+        assertThat(deduped.secondaryLabel()).isEqualTo("ဦးကျော်ဇင်");
 
         MemberNodeDto threeFields = mapper.toNodeDto(
                 member, 0, ViewMode.STANDARD, List.of("profession", "religion", "nationality")
@@ -46,6 +46,18 @@ class HouseholdGraphMapperTest {
         MemberNodeDto standard = mapper.toNodeDto(member, 0, ViewMode.STANDARD, null);
         assertThat(standard.primaryLabel()).isEqualTo("ဦးကျော်ဇင်");
         assertThat(standard.secondaryLabel()).isEqualTo("U Kyaw Zin");
+
+        MemberNodeDto race = mapper.toNodeDto(member, 0, ViewMode.RACE, null);
+        assertThat(race.primaryLabel()).isEqualTo("Bamar");
+        assertThat(race.secondaryLabel()).isEqualTo("ဦးကျော်ဇင်");
+
+        MemberNodeDto nationality = mapper.toNodeDto(member, 0, ViewMode.NATIONALITY, null);
+        assertThat(nationality.primaryLabel()).isEqualTo("Myanmar");
+        assertThat(nationality.secondaryLabel()).isEqualTo("ဦးကျော်ဇင်");
+
+        MemberNodeDto religion = mapper.toNodeDto(member, 0, ViewMode.RELIGION, null);
+        assertThat(religion.primaryLabel()).isEqualTo("Buddhism");
+        assertThat(religion.secondaryLabel()).isEqualTo("ဦးကျော်ဇင်");
     }
 
     private HouseholdMember buildSampleMember() throws Exception {

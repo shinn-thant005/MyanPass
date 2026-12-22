@@ -58,9 +58,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
             "housewife", "student", "merchant", "driver", "farmer",
             "clerk", "lawyer", "pharmacist"
     );
-    private static final Pattern DEGREE_1_PATTERN = Pattern.compile("\\b(1\\s*-?\\s*degree|degree\\s*1|one\\s+degree|direct)\\b|1\\s*°", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DEGREE_2_PATTERN = Pattern.compile("\\b(2\\s*-?\\s*degree|degree\\s*2|two\\s+degree)\\b|2\\s*°", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DEGREE_3_PATTERN = Pattern.compile("\\b(3\\s*-?\\s*degree|degree\\s*3|three\\s+degree|extended|full\\s+tree)\\b|3\\s*°", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DEGREE_1_PATTERN = Pattern.compile("\\b(1\\s*-?\\s*degree|degree\\s*1|one\\s+degree|direct)\\b|1\\s*°|၁\\s*-?\\s*ဆင့်", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DEGREE_2_PATTERN = Pattern.compile("\\b(2\\s*-?\\s*degree|degree\\s*2|two\\s+degree)\\b|2\\s*°|၂\\s*-?\\s*ဆင့်", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DEGREE_3_PATTERN = Pattern.compile("\\b(3\\s*-?\\s*degree|degree\\s*3|three\\s+degree|extended|full\\s+tree)\\b|3\\s*°|၃\\s*-?\\s*ဆင့်", Pattern.CASE_INSENSITIVE);
 
     private static final List<String> BURMESE_HONORIFIC_PREFIXES = List.of(
             "ဆရာမ", "ဆရာ", "မောင်", "စိုင်း", "နန်း", "ဦး", "ဒေါ်", "ကို", "စော", "နော်", "မ"
@@ -169,9 +169,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
         int riskScore = calculateRiskScore(findings);
         Severity overallSeverity = calculateOverallSeverity(findings, riskScore);
         String summary = findings.isEmpty()
-                ? "No identity, honorific, lineage, or age-gap anomalies detected across " + nodes.size() + " records."
-                : "Detected " + findings.size() + " linkage finding(s) across " + nodes.size()
-                  + " record(s) in " + subgraph.householdCount() + " household(s).";
+                ? "မှတ်တမ်း " + nodes.size() + " ခုအတွင်း အမည်၊ ဂုဏ်ထူးဝိသေသ၊ မိဘဆက်စပ်မှုနှင့် အသက်ကွာဟချက် ကွဲလွဲမှု မတွေ့ရှိပါ။"
+                : "အိမ်ထောင်စု " + subgraph.householdCount() + " စုရှိ မှတ်တမ်း " + nodes.size()
+                  + " ခုအတွင်း ဆက်စပ်မှု ကွဲလွဲချက် " + findings.size() + " ခု တွေ့ရှိပါသည်။";
 
         return new CrossCheckResponseDto(
                 subgraph.rootRef(),
@@ -217,7 +217,7 @@ public class MockRuleBasedAiClient implements AiClientPort {
         String recordedNorm = normalizeWhitespace(recordedParentName);
         boolean useMyanmar = hasMyanmarScript(recordedNorm) && isNonBlank(parent.fullNameMm());
         String targetParentName = useMyanmar ? parent.fullNameMm() : parent.fullNameEn();
-        String childDisplay = useMyanmar && isNonBlank(child.fullNameMm()) ? child.fullNameMm() : child.fullNameEn();
+        String childDisplay = displayName(child);
         String linkedNorm = normalizeWhitespace(targetParentName);
         if (linkedNorm.isEmpty() || recordedNorm.equalsIgnoreCase(linkedNorm)) {
             return;
@@ -229,42 +229,42 @@ public class MockRuleBasedAiClient implements AiClientPort {
 
         String childHh = safeSerial(child);
         String parentHh = safeSerial(parent);
-        String roleCap = Character.toUpperCase(roleLabel.charAt(0)) + roleLabel.substring(1);
+        String roleMm = roleLabelMm(roleLabel);
 
         if (recordedCore.equalsIgnoreCase(linkedCore) || coreDistance <= 2) {
             String recHon = extractHonorific(recordedNorm);
             String linkHon = extractHonorific(linkedNorm);
             String detailSuffix = (!recHon.isEmpty() && !linkHon.isEmpty() && !recHon.equalsIgnoreCase(linkHon))
-                    ? " (" + linkHon + " vs " + recHon + ")"
+                    ? " (" + linkHon + " နှင့် " + recHon + ")"
                     : "";
 
             findings.add(new CrossCheckFindingDto(
                     "HONORIFIC_VARIATION",
                     Severity.MEDIUM,
-                    roleCap + " name honorific/spelling variation" + detailSuffix,
-                    childDisplay + " (" + childHh + ") records " + roleLabel + " as '" + recordedParentName
-                            + "', while linked " + roleLabel + " #" + parent.id() + " (" + parentHh + ") is '"
-                            + targetParentName + "'.",
+                    roleMm + "အမည် ဂုဏ်ထူးဝိသေသ / စာလုံးပေါင်း ကွဲလွဲမှု" + detailSuffix,
+                    childDisplay + " (" + childHh + ") ၏ မှတ်တမ်းတွင် " + roleMm + "အမည်ကို '" + recordedParentName
+                            + "' ဟု ဖော်ပြထားသော်လည်း ချိတ်ဆက်ထားသော " + roleMm + " #" + parent.id()
+                            + " (" + parentHh + ") ၏ အမည်မှာ '" + targetParentName + "' ဖြစ်နေပါသည်။",
                     List.of(parent.id(), child.id()),
                     fieldName,
                     targetParentName,
                     recordedParentName,
-                    "Verify honorific/romanization consistency against the physical Form 66/6 sheet."
+                    "မူရင်း ပုံစံ ၆၆/၆ စာရွက်နှင့် တိုက်ဆိုင်၍ အမည်ရှေ့ဆက်နှင့် စာလုံးပေါင်း ကိုက်ညီမှုကို စစ်ဆေးပါ။"
             ));
         } else {
             String code = "father".equals(roleLabel) ? "FATHER_NAME_CONFLICT" : "MOTHER_NAME_CONFLICT";
             findings.add(new CrossCheckFindingDto(
                     code,
                     Severity.HIGH,
-                    "Conflicting " + roleLabel + "'s name across linked households",
-                    childDisplay + " (" + childHh + ") lists " + roleLabel + " as '" + recordedParentName
-                            + "', which conflicts with linked " + roleLabel + " #" + parent.id() + " ('"
-                            + targetParentName + "', " + parentHh + ").",
+                    "ဆက်စပ်အိမ်ထောင်စုများအကြား " + roleMm + "အမည် မကိုက်ညီမှု",
+                    childDisplay + " (" + childHh + ") ၏ မှတ်တမ်းတွင် " + roleMm + "အမည်ကို '" + recordedParentName
+                            + "' ဟု ဖော်ပြထားပြီး ချိတ်ဆက်ထားသော " + roleMm + " #" + parent.id()
+                            + " ('" + targetParentName + "', " + parentHh + ") နှင့် ကွဲလွဲနေပါသည်။",
                     List.of(parent.id(), child.id()),
                     fieldName,
                     targetParentName,
                     recordedParentName,
-                    "Escalate for manual township immigration verification and inspect supporting lineage records."
+                    "မြို့နယ် လူဝင်မှုကြီးကြပ်ရေး တာဝန်ခံမှ ဆက်စပ်မိသားစုမှတ်တမ်းများနှင့် လူကိုယ်တိုင် တိုက်ဆိုင်စစ်ဆေးပါ။"
             ));
         }
     }
@@ -302,13 +302,16 @@ public class MockRuleBasedAiClient implements AiClientPort {
         }
         String parentDob = formatDob(parent);
         String childDob = formatDob(child);
+        String roleMm = roleLabelMm(roleLabel);
         String title = gapYears < 0
-                ? "Child born before linked " + roleLabel
-                : "Impossible parent-child age difference";
-        String description = child.fullNameEn() + " (DOB " + childDob + ", " + safeSerial(child) + ") is "
-                + (gapYears < 0 ? Math.abs(gapYears) + " year(s) older" : "only " + gapYears + " year(s) younger")
-                + " than linked " + roleLabel + " " + parent.fullNameEn() + " (DOB " + parentDob + ", "
-                + safeSerial(parent) + ").";
+                ? "ဆက်စပ်" + roleMm + " မွေးဖွားချိန်ထက် သား/သမီး မွေးဖွားချိန် စောနေပါသည်"
+                : "မဖြစ်နိုင်သော မိဘနှင့် သား/သမီး အသက်ကွာဟချက်";
+        String relationClause = gapYears < 0
+                ? " ထက် အသက် " + Math.abs(gapYears) + " နှစ် ကြီးနေပါသည်။"
+                : " ထက် အသက် " + gapYears + " နှစ်သာ ငယ်နေပါသည်။";
+        String description = displayName(child) + " (မွေးသက္ကရာဇ် " + childDob + ", " + safeSerial(child)
+                + ") သည် ဆက်စပ်" + roleMm + " " + displayName(parent)
+                + " (မွေးသက္ကရာဇ် " + parentDob + ", " + safeSerial(parent) + ")" + relationClause;
 
         findings.add(new CrossCheckFindingDto(
                 "IMPOSSIBLE_PARENT_AGE_GAP",
@@ -317,9 +320,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 description,
                 List.of(parent.id(), child.id()),
                 "dateOfBirth",
-                ">= " + MIN_PLAUSIBLE_PARENT_AGE_GAP + " years gap",
-                gapYears + " years gap",
-                "Inspect original Form 66/6 DOB boxes for OCR/transcription errors (e.g., 1978 vs 1998)."
+                "အနည်းဆုံး " + MIN_PLAUSIBLE_PARENT_AGE_GAP + " နှစ် ကွာဟရမည်",
+                gapYears + " နှစ် ကွာဟမှု",
+                "မူရင်း ပုံစံ ၆၆/၆ မွေးသက္ကရာဇ် အကွက်များတွင် OCR သို့မဟုတ် စာရင်းသွင်း မှားယွင်းမှု ရှိ/မရှိ စစ်ဆေးပါ (ဥပမာ - 1978 နှင့် 1998)။"
         ));
     }
 
@@ -336,17 +339,20 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 MemberNodeDto father = byId.get(child.fatherId());
                 if (father != null && father.dateOfDeath() != null
                         && child.dateOfBirth().isAfter(father.dateOfDeath().plusMonths(12))) {
+                    LocalDate latestAllowed = father.dateOfDeath().plusMonths(12);
                     findings.add(new CrossCheckFindingDto(
                             "POSTHUMOUS_BIRTH_ANOMALY",
                             Severity.HIGH,
-                            "Child born over 1 year after father's recorded death",
-                            child.fullNameEn() + " (DOB " + child.dateOfBirth() + ") was born more than 12 months after linked father "
-                                    + father.fullNameEn() + "'s date of death (" + father.dateOfDeath() + ").",
+                            "ဖခင် ကွယ်လွန်ပြီး ၁ နှစ်ကျော်မှ မွေးဖွားထားသည့် မှတ်တမ်း",
+                            displayName(child) + " (မွေးသက္ကရာဇ် " + child.dateOfBirth()
+                                    + ") သည် ဆက်စပ်ဖခင် " + displayName(father)
+                                    + " ကွယ်လွန်သည့်ရက် (" + father.dateOfDeath()
+                                    + ") ပြီးနောက် ၁၂ လကျော်မှ မွေးဖွားထားပါသည်။",
                             List.of(father.id(), child.id()),
                             "dateOfDeath",
-                            "Child DOB <= " + father.dateOfDeath().plusMonths(12),
+                            "မွေးသက္ကရာဇ် " + latestAllowed + " သို့မဟုတ် ယင်းထက်စောရမည်",
                             child.dateOfBirth().toString(),
-                            "Verify date of death or lineage link on physical Form 66/6."
+                            "မူရင်း ပုံစံ ၆၆/၆ ရှိ ကွယ်လွန်သည့်ရက် သို့မဟုတ် မိဘဆက်စပ်မှု ချိတ်ဆက်ချက်ကို စစ်ဆေးပါ။"
                     ));
                 }
             }
@@ -357,14 +363,16 @@ public class MockRuleBasedAiClient implements AiClientPort {
                     findings.add(new CrossCheckFindingDto(
                             "POSTHUMOUS_BIRTH_ANOMALY",
                             Severity.CRITICAL,
-                            "Child born after mother's recorded death",
-                            child.fullNameEn() + " (DOB " + child.dateOfBirth() + ") was born after linked mother "
-                                    + mother.fullNameEn() + "'s date of death (" + mother.dateOfDeath() + ").",
+                            "မိခင် ကွယ်လွန်ပြီးမှ မွေးဖွားထားသည့် မှတ်တမ်း",
+                            displayName(child) + " (မွေးသက္ကရာဇ် " + child.dateOfBirth()
+                                    + ") သည် ဆက်စပ်မိခင် " + displayName(mother)
+                                    + " ကွယ်လွန်သည့်ရက် (" + mother.dateOfDeath()
+                                    + ") နောက်ပိုင်းမှ မွေးဖွားထားပါသည်။",
                             List.of(mother.id(), child.id()),
                             "dateOfDeath",
-                            "Child DOB <= " + mother.dateOfDeath(),
+                            "မွေးသက္ကရာဇ် " + mother.dateOfDeath() + " သို့မဟုတ် ယင်းထက်စောရမည်",
                             child.dateOfBirth().toString(),
-                            "Inspect date of birth and date of death entries for transcription error."
+                            "မွေးသက္ကရာဇ်နှင့် ကွယ်လွန်သည့်ရက် စာရင်းသွင်းချက်များ မှားယွင်းမှု ရှိ/မရှိ စစ်ဆေးပါ။"
                     ));
                 }
             }
@@ -403,12 +411,12 @@ public class MockRuleBasedAiClient implements AiClientPort {
                 String honB = extractHonorific(normalizeWhitespace(b.fullNameEn()));
                 boolean movedPair = a.recordStatus() == RecordStatus.MOVED_OUT || b.recordStatus() == RecordStatus.MOVED_OUT;
                 String title = !honA.equalsIgnoreCase(honB)
-                        ? "Cross-household identity match with honorific drift (" + honA + " vs " + honB + ")"
-                        : "Potential cross-household duplicate/transfer record";
+                        ? "အိမ်ထောင်စုချင်း အမည်ရှေ့ဆက် ကွဲလွဲသည့် တူညီနိုင်ချေမှတ်တမ်း (" + honA + " နှင့် " + honB + ")"
+                        : "အိမ်ထောင်စုချင်း ထပ်နေနိုင်သည့် သို့မဟုတ် ပြောင်းရွှေ့မှတ်တမ်း";
 
-                String description = a.fullNameEn() + " (" + safeSerial(a) + ", " + a.recordStatus()
-                        + ") and " + b.fullNameEn() + " (" + safeSerial(b) + ", " + b.recordStatus()
-                        + ") share the same DOB (" + a.dateOfBirth() + "), core name, and linked parent(s).";
+                String description = displayName(a) + " (" + safeSerial(a) + ", " + recordStatusMm(a.recordStatus())
+                        + ") နှင့် " + displayName(b) + " (" + safeSerial(b) + ", " + recordStatusMm(b.recordStatus())
+                        + ") တို့သည် မွေးသက္ကရာဇ် (" + a.dateOfBirth() + ")၊ အမည်အရင်းနှင့် ဆက်စပ်မိဘများ တူညီနေပါသည်။";
 
                 Severity sev = movedPair ? Severity.LOW : Severity.MEDIUM;
                 findings.add(new CrossCheckFindingDto(
@@ -418,11 +426,11 @@ public class MockRuleBasedAiClient implements AiClientPort {
                         description,
                         List.of(a.id(), b.id()),
                         "fullNameEn",
-                        b.fullNameEn(),
-                        a.fullNameEn(),
+                        displayName(b),
+                        displayName(a),
                         movedPair
-                                ? "Expected for historical MOVED_OUT line; confirm e-ID UID links both records cleanly."
-                                : "Verify whether both active Form 66/6 entries refer to the same citizen."
+                                ? "ပြောင်းရွှေ့ထွက်ခွာမှတ်တမ်းဟောင်းအတွက် ဖြစ်နိုင်ပြီး နှစ်ဖက်စလုံး၏ e-ID UID ချိတ်ဆက်မှု မှန်ကန်ကြောင်း အတည်ပြုပါ။"
+                                : "လက်ရှိအိမ်ထောင်စု စာရင်းနှစ်ခုစလုံးသည် နိုင်ငံသားတစ်ဦးတည်းအား ရည်ညွှန်းခြင်း ဟုတ်/မဟုတ် စစ်ဆေးပါ။"
                 ));
             }
         }
@@ -445,7 +453,32 @@ public class MockRuleBasedAiClient implements AiClientPort {
         if (node.dobYear() != null) {
             return String.valueOf(node.dobYear());
         }
-        return "Unknown";
+        return "မသိရှိ";
+    }
+
+    private String displayName(MemberNodeDto node) {
+        if (isNonBlank(node.fullNameMm())) {
+            return normalizeWhitespace(node.fullNameMm());
+        }
+        if (isNonBlank(node.fullNameEn())) {
+            return normalizeWhitespace(node.fullNameEn());
+        }
+        return "#" + node.id();
+    }
+
+    private String roleLabelMm(String roleLabel) {
+        return "mother".equals(roleLabel) ? "မိခင်" : "ဖခင်";
+    }
+
+    private String recordStatusMm(RecordStatus status) {
+        if (status == null) {
+            return "မသိရှိ";
+        }
+        return switch (status) {
+            case ACTIVE -> "လက်ရှိနေထိုင်";
+            case MOVED_OUT -> "ပြောင်းရွှေ့ထွက်ခွာ";
+            case DECEASED -> "ကွယ်လွန်";
+        };
     }
 
     private int calculateRiskScore(List<CrossCheckFindingDto> findings) {
@@ -501,16 +534,30 @@ public class MockRuleBasedAiClient implements AiClientPort {
 
     private ViewMode detectViewMode(String prompt) {
         String lower = prompt.toLowerCase(Locale.ROOT);
+        if (lower.contains("race") || lower.contains("ethnicity") || lower.contains("ethnic")
+                || prompt.contains("လူမျိုး")) {
+            return ViewMode.RACE;
+        }
+        if (lower.contains("nationality") || lower.contains("citizenship")
+                || prompt.contains("နိုင်ငံသား")) {
+            return ViewMode.NATIONALITY;
+        }
+        if (lower.contains("religion") || lower.contains("faith")
+                || prompt.contains("ဘာသာ")) {
+            return ViewMode.RELIGION;
+        }
         if (lower.contains("origin") || lower.contains("hometown") || lower.contains("birthplace")
-                || lower.contains("birth city") || lower.contains("native")) {
+                || lower.contains("birth city") || lower.contains("native")
+                || prompt.contains("မူလ") || prompt.contains("ဇာတိ")) {
             return ViewMode.ORIGIN_CITY;
         }
-        if (lower.contains("current city") || lower.contains("city") || lower.contains("location")
-                || lower.contains("residence") || lower.contains("living") || lower.contains("town")) {
+        if (lower.contains("current city") || Pattern.compile("\\b(city|location|residence|living|town)\\b").matcher(lower).find()
+                || prompt.contains("မြို့")) {
             return ViewMode.CITY;
         }
         if (lower.contains("profession") || lower.contains("occupation") || lower.contains("job")
-                || lower.contains("career") || lower.contains("work") || lower.contains("employment")) {
+                || lower.contains("career") || lower.contains("work") || lower.contains("employment")
+                || prompt.contains("အလုပ်အကိုင်")) {
             return ViewMode.PROFESSION;
         }
         return ViewMode.STANDARD;
@@ -533,6 +580,9 @@ public class MockRuleBasedAiClient implements AiClientPort {
             case PROFESSION -> List.of("profession");
             case CITY -> List.of("city");
             case ORIGIN_CITY -> List.of("origin_city");
+            case RACE -> List.of("race");
+            case NATIONALITY -> List.of("nationality");
+            case RELIGION -> List.of("religion");
             case STANDARD -> List.of();
         };
     }

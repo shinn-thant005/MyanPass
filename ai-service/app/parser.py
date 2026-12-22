@@ -80,7 +80,7 @@ Return ONLY valid JSON with these exact keys:
   "target_type": "household" | "nrc" | "uid" | null,
   "target_value": string | null,
   "degree": 1 | 2 | 3 | null,
-  "display_fields": array of strings (e.g. ["profession"], ["city"], ["origin_city"]),
+  "display_fields": array of strings (e.g. ["profession"], ["city"], ["origin_city"], ["race"], ["nationality"], ["religion"]),
   "clarification_reason": string | null,
   "filters": {
     "profession": string | null,
@@ -98,6 +98,9 @@ Rules:
 - When user filters for a specific occupation (e.g. "teacher", "ဆရာမ", "engineer"), set filters.profession to the English lowercase keyword (e.g. "teacher") and include "profession" in display_fields.
 - When user filters for a city (e.g. "living in Mandalay"), set filters.current_city="Mandalay" and include "city" in display_fields.
 - When user filters for origin city (e.g. "from Taunggyi"), set filters.origin_city="Taunggyi" and include "origin_city" in display_fields.
+- When user asks about ethnicity/race ("လူမျိုး", "race", "ethnicity"), include "race" in display_fields.
+- When user asks about citizenship/nationality ("နိုင်ငံသား", "nationality", "citizenship"), include "nationality" in display_fields.
+- When user asks about religion ("ဘာသာ", "religion", "faith"), include "religion" in display_fields.
 - If user asks about deceased/alive/moved out members, set filters.record_status accordingly.
 - If no attribute-value filter is requested, set "filters": null.
 Do not include markdown fences or extra prose."""
@@ -214,12 +217,18 @@ def _regex_fallback(user_input: str) -> QueryParseResponse:
         k in lower for k in ("profession", "occupation", "job")
     ) or "အလုပ်အကိုင်" in text:
         display_fields.append("profession")
+    elif any(k in lower for k in ("race", "ethnicity", "ethnic")) or "လူမျိုး" in text:
+        display_fields.append("race")
+    elif any(k in lower for k in ("nationality", "citizenship")) or "နိုင်ငံသား" in text:
+        display_fields.append("nationality")
+    elif any(k in lower for k in ("religion", "faith")) or "ဘာသာ" in text:
+        display_fields.append("religion")
     elif (filters and filters.origin_city) or any(
         k in lower for k in ("origin", "hometown")
-    ) or "မူလ" in text:
+    ) or "မူလ" in text or "ဇာတိ" in text:
         display_fields.append("origin_city")
-    elif (filters and filters.current_city) or any(
-        k in lower for k in ("city", "town", "location", "living")
+    elif (filters and filters.current_city) or re.search(
+        r"\b(?:city|town|location|living)\b", lower
     ) or "မြို့" in text:
         display_fields.append("city")
 

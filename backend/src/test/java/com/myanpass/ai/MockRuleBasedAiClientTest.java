@@ -82,6 +82,43 @@ class MockRuleBasedAiClientTest {
     }
 
     @Test
+    void parseIntent_detectsRaceNationalityReligionAndBurmeseDegrees() {
+        ParsedIntentDto raceMm = client.parseIntent("တမန-၀၁၄၈၂၅ ၁-ဆင့် လူမျိုး ဇယားပြပါ");
+        assertThat(raceMm.serialNumber()).isEqualTo("တမန-၀၁၄၈၂၅");
+        assertThat(raceMm.degree()).isEqualTo(1);
+        assertThat(raceMm.viewMode()).isEqualTo(ViewMode.RACE);
+        assertThat(raceMm.displayFields()).containsExactly("race");
+
+        ParsedIntentDto natMm = client.parseIntent("မအမ-၀၁၂၃၀၄ ၂-ဆင့် နိုင်ငံသား ပြပါ");
+        assertThat(natMm.degree()).isEqualTo(2);
+        assertThat(natMm.viewMode()).isEqualTo(ViewMode.NATIONALITY);
+        assertThat(natMm.displayFields()).containsExactly("nationality");
+
+        ParsedIntentDto relMm = client.parseIntent("ပမန-၀၀၈၇၁၁ ၃-ဆင့် ဘာသာ ဇယားပြပါ");
+        assertThat(relMm.degree()).isEqualTo(3);
+        assertThat(relMm.viewMode()).isEqualTo(ViewMode.RELIGION);
+        assertThat(relMm.displayFields()).containsExactly("religion");
+
+        ParsedIntentDto occMm = client.parseIntent("HH-101 အလုပ်အကိုင် ပြပါ");
+        assertThat(occMm.viewMode()).isEqualTo(ViewMode.PROFESSION);
+
+        ParsedIntentDto cityMm = client.parseIntent("HH-101 မြို့ ပြပါ");
+        assertThat(cityMm.viewMode()).isEqualTo(ViewMode.CITY);
+
+        ParsedIntentDto originMm = client.parseIntent("HH-101 မူလ မြို့ ပြပါ");
+        assertThat(originMm.viewMode()).isEqualTo(ViewMode.ORIGIN_CITY);
+
+        ParsedIntentDto raceEn = client.parseIntent("Show ethnicity hierarchy for HH-101");
+        assertThat(raceEn.viewMode()).isEqualTo(ViewMode.RACE);
+
+        ParsedIntentDto natEn = client.parseIntent("Show citizenship hierarchy for HH-101");
+        assertThat(natEn.viewMode()).isEqualTo(ViewMode.NATIONALITY);
+
+        ParsedIntentDto relEn = client.parseIntent("Show religion tree for HH-101");
+        assertThat(relEn.viewMode()).isEqualTo(ViewMode.RELIGION);
+    }
+
+    @Test
     void crossCheck_detectsBurmeseHonorificVariationAndFatherConflict() {
         HouseholdHeaderDto hh1 = header(1L, "တမန-၀၁၄၈၂၅");
         HouseholdHeaderDto hh2 = header(2L, "မအမ-၀၁၂၃၀၄");
@@ -161,6 +198,12 @@ class MockRuleBasedAiClientTest {
                 "IMPOSSIBLE_PARENT_AGE_GAP",
                 "CROSS_HOUSEHOLD_HONORIFIC_DRIFT"
         );
+        assertThat(report.summary()).containsPattern("[\\u1000-\\u109F]");
+        assertThat(report.findings()).allSatisfy(f -> {
+            assertThat(f.title()).containsPattern("[\\u1000-\\u109F]");
+            assertThat(f.description()).containsPattern("[\\u1000-\\u109F]");
+            assertThat(f.recommendation()).containsPattern("[\\u1000-\\u109F]");
+        });
     }
 
     @Test

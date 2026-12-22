@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -193,147 +194,6 @@ class MyanPassApiClient {
     }
   }
 
-  Future<HouseholdCreatedResponse> createHousehold(Map<String, dynamic> payload) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/households',
-        data: payload,
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('အိမ်ထောင်စု အသစ်ဖန်တီးမှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return HouseholdCreatedResponse.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<HouseholdHeader> updateHousehold(int householdId, Map<String, dynamic> payload) async {
-    try {
-      final response = await _dio.put<Map<String, dynamic>>(
-        '/api/v1/households/$householdId',
-        data: payload,
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('အိမ်ထောင်စု ပြင်ဆင်မှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return HouseholdHeader.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> createMember(Map<String, dynamic> payload) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/citizens',
-        data: payload,
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('နိုင်ငံသား အသစ်ဖန်တီးမှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> updateMember(int memberId, Map<String, dynamic> payload) async {
-    try {
-      final response = await _dio.put<Map<String, dynamic>>(
-        '/api/v1/citizens/$memberId',
-        data: payload,
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('နိုင်ငံသား ပြင်ဆင်မှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> linkRelation({
-    required int sourceMemberId,
-    required int targetMemberId,
-    required RelationType relationType,
-  }) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/citizens/link',
-        data: {
-          'sourceMemberId': sourceMemberId,
-          'targetMemberId': targetMemberId,
-          'relationType': relationType.wireValue,
-        },
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('ဆက်စပ်မှု ချိတ်ဆက်မှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> unlinkRelation({
-    required int memberId,
-    required RelationType relationType,
-  }) async {
-    try {
-      final response = await _dio.delete<Map<String, dynamic>>(
-        '/api/v1/citizens/$memberId/link',
-        queryParameters: {'relationType': relationType.wireValue},
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('ချိတ်ဆက်မှု ဖြုတ်သိမ်းမှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> moveHousehold({
-    required int memberId,
-    required int targetHouseholdId,
-    String? relationshipToHead,
-    String? reason,
-  }) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/citizens/$memberId/move-household',
-        data: {
-          'memberId': memberId,
-          'targetHouseholdId': targetHouseholdId,
-          if (relationshipToHead != null && relationshipToHead.trim().isNotEmpty)
-            'relationshipToHead': relationshipToHead.trim(),
-          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
-        },
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('အိမ်ထောင်စု ပြောင်းရွှေ့မှု တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> divorceCitizen({
-    required int memberId,
-    String? endDate,
-    String? reason,
-  }) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/citizens/$memberId/divorce',
-        data: {
-          if (endDate != null && endDate.trim().isNotEmpty) 'endDate': endDate.trim(),
-          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
-        },
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('ကွာရှင်းမှတ်တမ်း တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
   Future<CitizenHistory> getCitizenHistory(int memberId) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
@@ -342,31 +202,6 @@ class MyanPassApiClient {
       final data = response.data;
       if (data == null) throw ApiClientException('ယခင်မှတ်တမ်းများ တုံ့ပြန်ချက် မရရှိပါ။');
       return CitizenHistory.fromJson(data);
-    } on DioException catch (e) {
-      throw _translateError(e);
-    }
-  }
-
-  Future<MemberNode> updateVitalStatus({
-    required int memberId,
-    required bool isDeceased,
-    String? dateOfDeath,
-    String? deathRemark,
-    bool clearDateOfDeath = false,
-  }) async {
-    try {
-      final response = await _dio.patch<Map<String, dynamic>>(
-        '/api/v1/citizens/$memberId/vital-status',
-        data: {
-          'isDeceased': isDeceased,
-          if (dateOfDeath != null && dateOfDeath.trim().isNotEmpty) 'dateOfDeath': dateOfDeath.trim(),
-          if (deathRemark != null && deathRemark.trim().isNotEmpty) 'deathRemark': deathRemark.trim(),
-          'clearDateOfDeath': clearDateOfDeath,
-        },
-      );
-      final data = response.data;
-      if (data == null) throw ApiClientException('အသက်ရှင်မှု အခြေအနေ တုံ့ပြန်ချက် မရရှိပါ။');
-      return MemberNode.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);
     }
@@ -530,6 +365,28 @@ class MyanPassApiClient {
     }
   }
 
+  Future<Uint8List> downloadHouseholdExcel(int householdId) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/v1/households/$householdId/export/excel',
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: const {
+            'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          },
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw ApiClientException('Excel ဖိုင် ဒေတာ မရရှိပါ။');
+      }
+      return Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw _translateError(e);
+    }
+  }
+
   ApiClientException _translateError(DioException error) {
     if (error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.sendTimeout) {
@@ -549,6 +406,15 @@ class MyanPassApiClient {
         parsedMap = responseData;
       } else if (responseData is Map) {
         parsedMap = responseData.map((k, v) => MapEntry(k.toString(), v));
+      } else if (responseData is List<int>) {
+        try {
+          final decoded = jsonDecode(utf8.decode(responseData, allowMalformed: true));
+          if (decoded is Map) {
+            parsedMap = decoded.map((k, v) => MapEntry(k.toString(), v));
+          }
+        } catch (_) {
+          // Non-JSON byte error body; fall back to generic error message below.
+        }
       } else if (responseData is String && responseData.trim().isNotEmpty) {
         try {
           final decoded = jsonDecode(responseData);
