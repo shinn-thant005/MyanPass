@@ -174,7 +174,7 @@ class MyanPassApiClient {
         options: Options(receiveTimeout: const Duration(seconds: 90)),
       );
       final data = response.data;
-      if (data == null) throw ApiClientException('တိုက်ဆိုင်စစ်ဆေးမှု တုံ့ပြန်ချက် မရရှိပါ။');
+      if (data == null) throw ApiClientException('တိုက်ဆိုင်စစ်ဆေးခြင်း တုံ့ပြန်ချက် မရရှိပါ။');
       return CrossCheckResponse.fromJson(data);
     } on DioException catch (e) {
       throw _translateError(e);

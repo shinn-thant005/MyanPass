@@ -150,7 +150,7 @@ class _CrossCheckViewState extends State<CrossCheckView> {
                       Icon(Icons.shield_outlined, size: 40, color: palette.textMuted),
                       const SizedBox(height: 10),
                       Text(
-                        'တိုက်ဆိုင်စစ်ဆေးမှု အစီရင်ခံစာ မရှိသေးပါ',
+                        'တိုက်ဆိုင်စစ်ဆေးခြင်း အစီရင်ခံစာ မရှိသေးပါ',
                         style: TextStyle(
                           fontSize: 15,
                           height: 1.35,
@@ -318,7 +318,7 @@ class _RiskSummaryCard extends StatelessWidget {
     }
     return report.findings.isEmpty
         ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-        : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်';
+        : 'တိုက်ဆိုင်စစ်ဆေးခြင်း ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်';
   }
 }
 

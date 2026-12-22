@@ -1247,7 +1247,7 @@ class WorkstationController extends ChangeNotifier {
     if ((targetNrc == null || targetNrc.isEmpty) &&
         (targetUid == null || targetUid.isEmpty) &&
         (targetSerial == null || targetSerial.isEmpty)) {
-      errorMessage = 'တိုက်ဆိုင်စစ်ဆေးမှု မစတင်မီ နိုင်ငံသား သို့မဟုတ် အိမ်ထောင်စုကို ဦးစွာရွေးချယ်ပါ။';
+      errorMessage = 'တိုက်ဆိုင်စစ်ဆေးခြင်း မစတင်မီ နိုင်ငံသား သို့မဟုတ် အိမ်ထောင်စုကို ဦးစွာရွေးချယ်ပါ။';
       notifyListeners();
       return;
     }

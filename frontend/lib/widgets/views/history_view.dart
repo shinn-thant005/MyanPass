@@ -289,12 +289,12 @@ class _HistoryViewState extends State<HistoryView> {
             Icon(Icons.history_rounded, size: 40, color: palette.textMuted),
             const SizedBox(height: 8),
             Text(
-              'ယခင် တိုက်ဆိုင်စစ်ဆေးမှု မှတ်တမ်း မတွေ့ရှိပါ။',
+              'ယခင် တိုက်ဆိုင်စစ်ဆေးခြင်း မှတ်တမ်း မတွေ့ရှိပါ။',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textSecondary),
             ),
             const SizedBox(height: 4),
             Text(
-              'မှတ်တမ်းသိမ်းဆည်းရန် တိုက်ဆိုင်စစ်ဆေးမှု သို့မဟုတ် ဆက်စပ်မှုပြဇယားမှ စစ်ဆေးမှုတစ်ခု ပြုလုပ်ပါ။',
+              'မှတ်တမ်းသိမ်းဆည်းရန် တိုက်ဆိုင်စစ်ဆေးခြင်း သို့မဟုတ် ဆက်စပ်မှုပြဇယားမှ စစ်ဆေးမှုတစ်ခု ပြုလုပ်ပါ။',
               style: TextStyle(fontSize: 12, color: palette.textMuted),
             ),
           ],
@@ -464,7 +464,7 @@ class _HistoryViewState extends State<HistoryView> {
                 ? d.summary!.trim()
                 : (d.findings.isEmpty
                     ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-                    : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${d.findings.length} ခု တွေ့ရှိပါသည်'),
+                    : 'တိုက်ဆိုင်စစ်ဆေးခြင်း ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${d.findings.length} ခု တွေ့ရှိပါသည်'),
             style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textPrimary),
           ),
           if (d.householdSerial != null && d.householdSerial!.isNotEmpty) ...[

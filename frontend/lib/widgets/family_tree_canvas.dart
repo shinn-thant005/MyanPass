@@ -1158,7 +1158,7 @@ class _EmptyCanvasPrompt extends StatelessWidget {
             onPressed: () => controller.setActiveSection(AppSection.aiChat),
             icon: const Icon(Icons.auto_awesome_rounded, size: 15.5),
             label: const Text(
-              'AI ဖြင့် ဆွေမျိုးရှာဖွေခြင်း',
+              'AI ဖြင့် ဆွေမျိုးစဉ်ရှာဖွေခြင်း',
               style: TextStyle(fontSize: 12.4, fontWeight: FontWeight.w700, height: 1.35),
             ),
           ),

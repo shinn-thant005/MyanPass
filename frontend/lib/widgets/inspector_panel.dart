@@ -101,7 +101,7 @@ class _InspectorPanelState extends State<InspectorPanel> with SingleTickerProvid
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Flexible(
-                      child: Text('တိုက်ဆိုင်စစ်ဆေးမှု', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text('တိုက်ဆိုင်စစ်ဆေးခြင်း', maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     if (findingBadgeCount > 0) ...[
                       const SizedBox(width: 4),
@@ -521,7 +521,7 @@ class _CrossCheckTab extends StatelessWidget {
                       ? report.summary!.trim()
                       : (report.findings.isEmpty
                           ? 'ကွဲလွဲချက် မတွေ့ရှိပါ'
-                          : 'တိုက်ဆိုင်စစ်ဆေးမှု ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်'),
+                          : 'တိုက်ဆိုင်စစ်ဆေးခြင်း ပြီးဆုံးပါပြီ — စစ်ဆေးချက် ${report.findings.length} ခု တွေ့ရှိပါသည်'),
                   style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textPrimary),
                 ),
                 const SizedBox(height: 6),
