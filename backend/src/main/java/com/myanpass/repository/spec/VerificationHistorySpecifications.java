@@ -35,7 +35,6 @@ public final class VerificationHistorySpecifications {
                 predicates.add(cb.or(
                         cb.like(cb.lower(cb.coalesce(root.get("householdSerial"), "")), pattern),
                         cb.like(cb.lower(cb.coalesce(root.get("targetRef"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("subjectSummary"), "")), pattern),
                         cb.like(cb.lower(cb.coalesce(root.get("nrcMasked"), "")), pattern)
                 ));
             }

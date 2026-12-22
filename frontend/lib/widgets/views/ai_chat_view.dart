@@ -5,7 +5,7 @@ import '../../models/enums.dart';
 import '../../state/workstation_controller.dart';
 import '../../theme/myanpass_theme.dart';
 
-/// Clean AI Search view ("AI ဖြင့်ရှာဖွေမည်") wired directly to `runNaturalLanguageQuery`.
+/// Clean AI Search view ("AI ဖြင့် ဆွေမျိုးရှာဖွေခြင်း") wired directly to `runNaturalLanguageQuery`.
 class AiChatView extends StatefulWidget {
   const AiChatView({super.key});
 

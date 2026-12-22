@@ -9,16 +9,15 @@ import '../state/workstation_controller.dart';
 import '../theme/myanpass_theme.dart';
 
 /// Enterprise-standard unified server-side search widget for read-only e-ID
-/// / Form 66/6 registry lookup. Supports Household Serial, NRC, e-ID UID,
-/// and Burmese/English citizen names in a single debounced input with grouped
-/// autocomplete results (NO full-table dropdown loading).
+/// / Form 66/6 registry lookup. Strictly searches by Household Serial Number
+/// and NRC Number only (no name/UID/address search; NO full-table dropdown loading).
 class UnifiedRegistrySearch extends StatefulWidget {
   const UnifiedRegistrySearch({
     super.key,
     this.width,
     this.height = 38,
     this.initialText,
-    this.hintText = 'အိမ်ထောင်စုအမှတ်၊ မှတ်ပုံတင်၊ UID သို့မဟုတ် အမည်...',
+    this.hintText = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ် ရှာဖွေပါ...',
     this.degreeOptions,
     this.selectedDegree,
     this.onDegreeChanged,
@@ -94,8 +93,6 @@ class _UnifiedRegistrySearchState extends State<UnifiedRegistrySearch> {
     if (_focusNode.hasFocus) {
       if (_textController.text.trim().isNotEmpty && (_hasSearched || _isSearching)) {
         _showOverlay();
-      } else if (widget.autoLoadHint) {
-        _scheduleSearch(_textController.text);
       }
     } else {
       Future<void>.delayed(const Duration(milliseconds: 160), () {
@@ -118,10 +115,8 @@ class _UnifiedRegistrySearchState extends State<UnifiedRegistrySearch> {
         _households = const [];
         _citizens = const [];
       });
-      if (!widget.autoLoadHint) {
-        _removeOverlay();
-        return;
-      }
+      _removeOverlay();
+      return;
     }
 
     _showOverlay();
@@ -268,7 +263,7 @@ class _UnifiedRegistrySearchState extends State<UnifiedRegistrySearch> {
             ),
             const SizedBox(width: 10),
             Text(
-              'e-ID မှတ်တမ်းများ ရှာဖွေနေပါသည်...',
+              'ရှာဖွေနေပါသည်...',
               style: TextStyle(fontSize: 12.2, color: palette.textMuted),
             ),
           ],
@@ -290,8 +285,8 @@ class _UnifiedRegistrySearchState extends State<UnifiedRegistrySearch> {
       return Padding(
         padding: const EdgeInsets.all(16),
         child: Text(
-          'ကိုက်ညီသော အိမ်ထောင်စု သို့မဟုတ် နိုင်ငံသား မှတ်တမ်း မတွေ့ရှိပါ။',
-          style: TextStyle(fontSize: 12.2, color: palette.textMuted),
+          'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့်သာ ရှာဖွေနိုင်ပါသည်။',
+          style: TextStyle(fontSize: 12.2, height: 1.4, color: palette.textMuted),
         ),
       );
     }

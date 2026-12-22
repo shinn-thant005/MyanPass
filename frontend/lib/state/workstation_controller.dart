@@ -233,9 +233,12 @@ class WorkstationController extends ChangeNotifier {
     );
   }
 
-  /// Parallel debounced server-side autocomplete across households & citizens.
+  /// Parallel debounced server-side autocomplete restricted to NRC & Household Serial.
   Future<UnifiedSearchResults> searchRegistry(String query) async {
     final q = query.trim();
+    if (q.isEmpty) {
+      return const UnifiedSearchResults(households: [], citizens: []);
+    }
     final results = await Future.wait([
       _api.searchHouseholds(query: q, page: 0, size: 10),
       _api.lookupCitizens(q),
@@ -286,11 +289,11 @@ class WorkstationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Unified search submission: auto-detects e-ID UID, NRC, household serial, or name.
+  /// Unified search submission: strictly accepts NRC or Household Serial Number.
   Future<void> searchUnified(String rawInput, {int? degree}) async {
     final value = rawInput.trim();
     if (value.isEmpty) {
-      errorMessage = 'အိမ်ထောင်စုအမှတ်စဉ်၊ မှတ်ပုံတင်၊ UID သို့မဟုတ် အမည် ထည့်သွင်းရှာဖွေပါ။';
+      errorMessage = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ် ထည့်သွင်းရှာဖွေပါ။';
       notifyListeners();
       return;
     }
@@ -298,10 +301,8 @@ class WorkstationController extends ChangeNotifier {
     final kind = detectRegistryQueryKind(value);
     switch (kind) {
       case RegistryQueryKind.uid:
-        await _loadGraphByTarget(
-          uid: value.replaceAll(RegExp(r'\s+'), ''),
-          degree: effectiveDegree,
-        );
+        errorMessage = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့်သာ ရှာဖွေနိုင်ပါသည်။';
+        notifyListeners();
         return;
       case RegistryQueryKind.nrc:
         lookupType = LookupType.nrc;
@@ -335,7 +336,7 @@ class WorkstationController extends ChangeNotifier {
             await selectCitizenForGraph(results.citizens.first, degree: effectiveDegree);
             return;
           }
-          errorMessage = '"$value" နှင့် ကိုက်ညီသော မှတ်တမ်း မတွေ့ရှိပါ။';
+          errorMessage = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့်သာ ရှာဖွေနိုင်ပါသည်။';
         } catch (e) {
           errorMessage = e.toString();
         } finally {

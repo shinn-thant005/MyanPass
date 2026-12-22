@@ -158,7 +158,7 @@ enum CanvasDisplayMode {
 
 enum AppSection {
   dashboard('ပင်မစာမျက်နှာ'),
-  aiChat('AI ဖြင့်ရှာဖွေမည်'),
+  aiChat('AI ဖြင့် ဆွေမျိုးရှာဖွေခြင်း'),
   linkageGraph('ဆက်စပ်မှုပြဇယား'),
   crossCheck('တိုက်ဆိုင်စစ်ဆေးမှု'),
   history('စစ်ဆေးမှုမှတ်တမ်း');

@@ -226,7 +226,13 @@ class _DashboardViewState extends State<DashboardView> {
     final kind = detectRegistryQueryKind(value);
     switch (kind) {
       case RegistryQueryKind.uid:
-        await _loadCitizenDetail(uid: value.replaceAll(RegExp(r'\s+'), ''), label: value);
+        setState(() {
+          _inlineResults = null;
+          _selectedHousehold = null;
+          _householdMembers = const [];
+          _selectedCitizen = null;
+          _detailError = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့်သာ ရှာဖွေနိုင်ပါသည်။';
+        });
         return;
       case RegistryQueryKind.nrc:
         await _loadCitizenDetail(nrc: value.replaceAll(RegExp(r'\s+'), ''), label: value);
@@ -251,7 +257,7 @@ class _DashboardViewState extends State<DashboardView> {
           if (results.isEmpty) {
             setState(() {
               _inlineResults = null;
-              _detailError = '"$value" နှင့် ကိုက်ညီသော အိမ်ထောင်စု သို့မဟုတ် နိုင်ငံသား မတွေ့ရှိပါ။';
+              _detailError = 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့်သာ ရှာဖွေနိုင်ပါသည်။';
               _isLoadingDetail = false;
             });
             return;
@@ -738,7 +744,7 @@ class _RegistryLookupPanel extends StatelessWidget {
           UnifiedRegistrySearch(
             height: 44,
             initialText: activeSearchLabel ?? '',
-            hintText: 'ဥပမာ - တမန-၀၁၄၈၂၅၊ 12/TaMaNa(N)142856၊ EID-MM-... သို့မဟုတ် အမည်...',
+            hintText: 'အိမ်ထောင်စုအမှတ် သို့မဟုတ် မှတ်ပုံတင်အမှတ် ရှာဖွေပါ...',
             onHouseholdSelected: onHouseholdSuggested,
             onCitizenSelected: onCitizenSuggested,
             onSubmitRaw: onSubmitRaw,
@@ -868,7 +874,7 @@ class _LookupEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'အိမ်ထောင်စုအမှတ်စဉ်၊ မှတ်ပုံတင် သို့မဟုတ် အမည်ဖြင့် ရှာဖွေနိုင်ပါသည်',
+            'အိမ်ထောင်စုအမှတ်စဉ် သို့မဟုတ် မှတ်ပုံတင်အမှတ်ဖြင့် ရှာဖွေပါ',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.2,

@@ -1,5 +1,6 @@
 package com.myanpass.repository.spec;
 
+import com.myanpass.ai.IdentifierNormalizer;
 import com.myanpass.domain.Household;
 import com.myanpass.domain.HouseholdMember;
 import com.myanpass.domain.HouseholdRecordStatus;
@@ -20,41 +21,28 @@ public final class HouseholdSpecifications {
     }
 
     /**
-     * Lightweight specification for the reusable HouseholdSearchPicker.
+     * Strict identifier-only specification matching Household Serial Number and
+     * linked citizen NRC numbers only (no name, town, or township matching).
      * Uses EXISTS subquery so pagination counts never duplicate households.
      */
     public static Specification<Household> forPickerSearch(String rawQuery) {
         return (root, query, cb) -> {
-            String q = normalize(rawQuery);
+            String q = normalizeIdentifierQuery(rawQuery);
             if (q == null) {
-                return cb.conjunction();
+                return cb.disjunction();
             }
             String pattern = "%" + q.toLowerCase() + "%";
             Predicate serialMatch = cb.like(cb.lower(cb.coalesce(root.get("serialNumber"), "")), pattern);
-            Predicate townshipMatch = cb.like(cb.lower(cb.coalesce(root.get("township"), "")), pattern);
-            Predicate townMatch = cb.like(cb.lower(cb.coalesce(root.get("town"), "")), pattern);
 
             Subquery<Long> memberSub = query.subquery(Long.class);
             Root<HouseholdMember> m = memberSub.from(HouseholdMember.class);
             memberSub.select(m.get("id"))
                     .where(
                             cb.equal(m.get("household"), root),
-                            cb.or(
-                                    cb.like(cb.lower(cb.coalesce(m.get("nrcNumber"), "")), pattern),
-                                    cb.and(
-                                            cb.or(
-                                                    cb.equal(cb.lower(m.get("relationshipToHead")), "head"),
-                                                    cb.equal(m.get("relationshipToHead"), "အိမ်ထောင်ဦးစီး")
-                                            ),
-                                            cb.or(
-                                                    cb.like(cb.lower(cb.coalesce(m.get("fullNameEn"), "")), pattern),
-                                                    cb.like(cb.lower(cb.coalesce(m.get("fullNameMm"), "")), pattern)
-                                            )
-                                    )
-                            )
+                            cb.like(cb.lower(cb.coalesce(m.get("nrcNumber"), "")), pattern)
                     );
 
-            return cb.or(serialMatch, townshipMatch, townMatch, cb.exists(memberSub));
+            return cb.or(serialMatch, cb.exists(memberSub));
         };
     }
 
@@ -72,18 +60,10 @@ public final class HouseholdSpecifications {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            String q = normalize(rawQuery);
+            String q = normalizeIdentifierQuery(rawQuery);
             if (q != null) {
                 String pattern = "%" + q.toLowerCase() + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(cb.coalesce(root.get("serialNumber"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("houseNo"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("street"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("ward"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("town"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("township"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("stateDivision"), "")), pattern)
-                ));
+                predicates.add(cb.like(cb.lower(cb.coalesce(root.get("serialNumber"), "")), pattern));
             }
 
             String region = normalize(rawRegion);
@@ -132,5 +112,19 @@ public final class HouseholdSpecifications {
 
     private static String normalize(String s) {
         return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    private static String normalizeIdentifierQuery(String s) {
+        String trimmed = normalize(s);
+        if (trimmed == null) {
+            return null;
+        }
+        if (IdentifierNormalizer.isNrcLike(trimmed)) {
+            return IdentifierNormalizer.normalizeNrc(trimmed);
+        }
+        if (IdentifierNormalizer.isHouseholdSerialLike(trimmed)) {
+            return IdentifierNormalizer.normalizeHouseholdSerial(trimmed);
+        }
+        return trimmed;
     }
 }

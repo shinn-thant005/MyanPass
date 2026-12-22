@@ -1,5 +1,6 @@
 package com.myanpass.service;
 
+import com.myanpass.ai.IdentifierNormalizer;
 import com.myanpass.domain.HouseholdMember;
 import com.myanpass.domain.HouseholdMembershipHistory;
 import com.myanpass.domain.MaritalRelationshipHistory;
@@ -69,6 +70,14 @@ public class CitizenManagementService {
     @Transactional(readOnly = true)
     public List<MemberLookupDto> lookup(String query) {
         String safeQuery = query == null ? "" : query.trim();
+        if (safeQuery.isEmpty()) {
+            return List.of();
+        }
+        if (IdentifierNormalizer.isNrcLike(safeQuery)) {
+            safeQuery = IdentifierNormalizer.normalizeNrc(safeQuery);
+        } else if (IdentifierNormalizer.isHouseholdSerialLike(safeQuery)) {
+            safeQuery = IdentifierNormalizer.normalizeHouseholdSerial(safeQuery);
+        }
         return memberRepository.searchLookup(safeQuery, PageRequest.of(0, 20));
     }
 

@@ -16,7 +16,7 @@ import '../widgets/views/linkage_graph_view.dart';
 class AppShellScreen extends StatelessWidget {
   const AppShellScreen({super.key});
 
-  static const double _sidebarWidth = 252;
+  static const double _sidebarWidth = 276;
   static const double _collapsedSidebarWidth = 68;
   static const double _headerHeight = 56;
   static const double _sidebarHorizontalPadding = 10;

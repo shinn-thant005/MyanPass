@@ -48,8 +48,7 @@ class _CrossCheckViewState extends State<CrossCheckView> {
       controller.runCrossCheck(
         openDrawer: false,
         overrideNrc: kind == RegistryQueryKind.nrc ? raw.replaceAll(RegExp(r'\s+'), '') : null,
-        overrideUid: kind == RegistryQueryKind.uid ? raw.replaceAll(RegExp(r'\s+'), '') : null,
-        overrideSerialNumber: (kind == RegistryQueryKind.serialNumber || kind == RegistryQueryKind.text) ? raw : null,
+        overrideSerialNumber: kind == RegistryQueryKind.nrc ? null : raw,
         degree: _degree,
       );
       return;

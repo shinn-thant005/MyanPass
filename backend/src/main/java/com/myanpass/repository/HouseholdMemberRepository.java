@@ -121,12 +121,12 @@ public interface HouseholdMemberRepository
             )
             FROM HouseholdMember m
             LEFT JOIN m.household h
-            WHERE :q = ''
-               OR LOWER(m.fullNameEn) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR (m.fullNameMm IS NOT NULL AND LOWER(m.fullNameMm) LIKE LOWER(CONCAT('%', :q, '%')))
-               OR (m.nrcNumber IS NOT NULL AND LOWER(m.nrcNumber) LIKE LOWER(CONCAT('%', :q, '%')))
-               OR (h.serialNumber IS NOT NULL AND LOWER(h.serialNumber) LIKE LOWER(CONCAT('%', :q, '%')))
-            ORDER BY m.fullNameEn ASC
+            WHERE :q <> ''
+              AND (
+                (m.nrcNumber IS NOT NULL AND LOWER(m.nrcNumber) LIKE LOWER(CONCAT('%', :q, '%')))
+                OR (h.serialNumber IS NOT NULL AND LOWER(h.serialNumber) LIKE LOWER(CONCAT('%', :q, '%')))
+              )
+            ORDER BY h.serialNumber ASC NULLS LAST, m.srNo ASC
             """)
     List<MemberLookupDto> searchLookup(@Param("q") String query, Pageable pageable);
 }

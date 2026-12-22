@@ -1,5 +1,6 @@
 package com.myanpass.repository.spec;
 
+import com.myanpass.ai.IdentifierNormalizer;
 import com.myanpass.domain.Household;
 import com.myanpass.domain.HouseholdMember;
 import com.myanpass.domain.HouseholdMembershipHistory;
@@ -44,15 +45,12 @@ public final class HouseholdMemberSpecifications {
             List<Predicate> predicates = new ArrayList<>();
             Join<HouseholdMember, Household> hh = root.join("household", JoinType.LEFT);
 
-            String q = normalize(rawQuery);
+            String q = normalizeIdentifierQuery(rawQuery);
             if (q != null) {
                 String pattern = "%" + q.toLowerCase() + "%";
                 predicates.add(cb.or(
-                        cb.like(cb.lower(cb.coalesce(root.get("fullNameEn"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("fullNameMm"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("aliases"), "")), pattern),
                         cb.like(cb.lower(cb.coalesce(root.get("nrcNumber"), "")), pattern),
-                        cb.like(cb.lower(cb.coalesce(root.get("uidNumber"), "")), pattern)
+                        cb.like(cb.lower(cb.coalesce(hh.get("serialNumber"), "")), pattern)
                 ));
             }
 
@@ -168,5 +166,19 @@ public final class HouseholdMemberSpecifications {
 
     private static String normalize(String s) {
         return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    private static String normalizeIdentifierQuery(String s) {
+        String trimmed = normalize(s);
+        if (trimmed == null) {
+            return null;
+        }
+        if (IdentifierNormalizer.isNrcLike(trimmed)) {
+            return IdentifierNormalizer.normalizeNrc(trimmed);
+        }
+        if (IdentifierNormalizer.isHouseholdSerialLike(trimmed)) {
+            return IdentifierNormalizer.normalizeHouseholdSerial(trimmed);
+        }
+        return trimmed;
     }
 }

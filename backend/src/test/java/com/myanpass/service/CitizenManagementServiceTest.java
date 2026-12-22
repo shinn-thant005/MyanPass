@@ -47,16 +47,29 @@ class CitizenManagementServiceTest {
     private CitizenManagementService service;
 
     @Test
-    void lookup_trimsQueryAndDelegatesToRepository() {
+    void lookup_normalizesIdentifiersAndSkipsEmptyQuery() {
         MemberLookupDto row = new MemberLookupDto(
                 1L, "U Aung Min", "ဦးအောင်မင်း", "12/TaMaNa(N)084211",
                 1L, "တမန-၀၁၄၈၂၅", "တာမွေ", "အိမ်ထောင်ဦးစီး", "M"
         );
-        when(memberRepository.searchLookup("Aung", PageRequest.of(0, 20))).thenReturn(List.of(row));
+        when(memberRepository.searchLookup("တမန-၀၁၄၈၂၅", PageRequest.of(0, 20))).thenReturn(List.of(row));
+        when(memberRepository.searchLookup("12/TaMaNa(N)142856", PageRequest.of(0, 20))).thenReturn(List.of(row));
 
-        List<MemberLookupDto> results = service.lookup("  Aung  ");
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).serialNumber()).isEqualTo("တမန-၀၁၄၈၂၅");
+        assertThat(service.lookup("   ")).isEmpty();
+        assertThat(service.lookup(null)).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(memberRepository);
+
+        List<MemberLookupDto> serialResults = service.lookup("  တမန-014825  ");
+        assertThat(serialResults).hasSize(1);
+        assertThat(serialResults.get(0).serialNumber()).isEqualTo("တမန-၀၁၄၈၂၅");
+
+        List<MemberLookupDto> nrcResults = service.lookup("12/TaMaNa(Naing)142856");
+        assertThat(nrcResults).hasSize(1);
+
+        when(memberRepository.searchLookup("Aung Min", PageRequest.of(0, 20))).thenReturn(List.of());
+        when(memberRepository.searchLookup("ဦးအောင်မင်း", PageRequest.of(0, 20))).thenReturn(List.of());
+        assertThat(service.lookup("Aung Min")).isEmpty();
+        assertThat(service.lookup("ဦးအောင်မင်း")).isEmpty();
     }
 
     @Test

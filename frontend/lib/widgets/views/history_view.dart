@@ -160,7 +160,7 @@ class _HistoryViewState extends State<HistoryView> {
                       style: TextStyle(fontSize: 12.5, color: palette.textPrimary),
                       decoration: InputDecoration(
                         isDense: true,
-                        labelText: 'အမှတ်စဉ် / အကြောင်းအရာ ရှာဖွေရန်',
+                        labelText: 'အိမ်ထောင်စုအမှတ် / မှတ်ပုံတင် ရှာဖွေရန်',
                         hintText: 'ဥပမာ - တမန-၀၁၄၈၂၅',
                         prefixIcon: Icon(Icons.search_rounded, size: 17, color: palette.textMuted),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
